@@ -42,7 +42,7 @@ function loadState() {
       s.settings.stampsNeeded = Math.min(20,Math.max(2,parseInt(s.settings.stampsNeeded)||5));
       s.settings.inactiveDays = Math.min(365,Math.max(1,parseInt(s.settings.inactiveDays)||30));
       if (!/^\d{4,8}$/.test(s.settings.staffPin||"")) s.settings.staffPin="1234";
-      s.customers=s.customers.filter(c=>c&&c.code&&c.phone).map(c=>({...c,stamps:Math.max(0,+c.stamps||0),totalStamps:Math.max(0,+c.totalStamps||0),rewardsUsed:Math.max(0,+c.rewardsUsed||0)}));
+      s.customers=s.customers.filter(c=>c&&c.code&&c.phone).map(c=>({...c,stamps:Math.max(0,+c.stamps||0),totalStamps:Math.max(0,+c.totalStamps||0),rewardsUsed:Math.max(0,+c.rewardsUsed||0),lastStampDate:/^\d{4}-\d{2}-\d{2}$/.test(c.lastStampDate||"")?c.lastStampDate:null}));
       return s; }
   } catch (e) { /* إلا تخربات البيانات، نبداو من جديد */ }
   const s = seedState();
@@ -103,6 +103,26 @@ function cardLink(code) {
 function joinLink() {
   return location.protocol.startsWith("http") ? pageUrl() + "?cafe="+encodeURIComponent(cafeId)+"&join=1" : pageUrl();
 }
+// رمز يومي متبدل: صورة QR ديال اليوم ما تنفعش غدا. محلياً هذا hash تاريخ فقط،
+// والإنتاج خاصو توقيع خادم بسرّ (HMAC) وتحقق بتاريخ الخادم Africa/Casablanca.
+function localDateKey(d=new Date()){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function dailyToken(dateKey=localDateKey()){
+  let h=2166136261; const s=cafeId+"|"+dateKey+"|cafe-loyalty-daily";
+  for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}
+  return dateKey.replaceAll("-","")+"-"+(h>>>0).toString(36).toUpperCase().padStart(7,"0").slice(0,7);
+}
+function dailyScanLink(){return pageUrl()+"?cafe="+encodeURIComponent(cafeId)+"&scan="+encodeURIComponent(dailyToken());}
+function validDailyToken(t){return t===dailyToken();}
+let pendingDailyScan=false;
+// قاعدة المنتج: طابع واحد في النهار لكل زبون، مهما تعاود السكان.
+function awardDailyStamp(customer,source){
+  const today=localDateKey();
+  if(customer.stamps>=state.settings.stampsNeeded) return "full";
+  if(customer.lastStampDate===today) return "already";
+  customer.stamps+=1; customer.totalStamps+=1; customer.lastVisit=Date.now(); customer.lastStampDate=today;
+  addLog(`طابع يومي (${source}) للعميل ${customer.name} (${customer.stamps}/${state.settings.stampsNeeded})`);
+  return "awarded";
+}
 
 // ---------- العرض ----------
 function stampsHtml(customer) {
@@ -132,6 +152,9 @@ function renderHeader() {
 
 function renderMyCard() {
   const me = state.myCode ? findCustomer(state.myCode) : null;
+  $("#joinForm").hidden = !!me && !switchingCard;
+  $("#scanBtn").hidden = !!me;
+  $("#switchCardBtn").hidden = !me;
   $("#myCard").hidden = !me;
   if (!me) return;
   $("#myName").textContent = me.name;
@@ -144,6 +167,7 @@ function renderMyCard() {
 }
 
 let staffCustomer = null;
+let switchingCard=false;
 function renderStaff() {
   $("#staffResult").hidden = !staffCustomer;
   if (!staffCustomer) return;
@@ -194,7 +218,9 @@ function renderOwner() {
   $("#posterCafe").textContent = state.settings.cafeName;
   $("#posterOffer").textContent =
     `اجمع ${state.settings.stampsNeeded} طوابع واحصل على: ${state.settings.reward}`;
-  try { drawQr($("#posterQr"), joinLink()); } catch (e) { /* رابط طويل بزاف */ }
+  $("#dailyDate").textContent = "رمز اليوم: " + localDateKey() + " — يتجدد تلقائيًا غدًا، وصورة اليوم لا تعمل غدًا.";
+  $("#displayLink").href = "display.html?cafe=" + encodeURIComponent(cafeId);
+  try { drawQr($("#posterQr"), dailyScanLink()); } catch (e) {}
 }
 
 function renderAll() { renderHeader(); renderMyCard(); renderStaff(); renderOwner(); }
@@ -216,9 +242,20 @@ document.querySelectorAll(".tab").forEach((tab) => {
 
 // ---------- الزبون ----------
 $("#scanBtn").addEventListener("click", () => {
-  setMsg("#joinMsg", "✨ مرحبًا بك! لقد مسحتَ رمز المقهى بنجاح. أدخل اسمك ورقم هاتفك، واحصل على بطاقتك وتخفيض مميز لك وحدك.", "ok");
+  pendingDailyScan=true;
+  const me=state.myCode?findCustomer(state.myCode):null;
+  if(me){ handleDailyScan(me); return; }
+  setMsg("#joinMsg", "✨ مرحبًا بك! لقد مسحتَ رمز اليوم بنجاح. أدخل اسمك ورقم هاتفك مرة واحدة فقط، واحصل على بطاقتك وطابعك الأول وتخفيض مميز لك وحدك.", "ok");
   $("#joinName").focus();
 });
+function handleDailyScan(customer){
+  const r=awardDailyStamp(customer,"مسح رمز اليوم");
+  save(); renderAll();
+  if(r==="awarded") setMsg("#joinMsg",`🎉 مرحبًا بك، ${customer.name}! أُضيف طابع اليوم إلى بطاقتك المحفوظة. تخفيض مميز لك وحدك يقترب.`,"ok");
+  else if(r==="already") setMsg("#joinMsg",`مرحبًا بعودتك، ${customer.name}! لقد حصلتَ على طابع اليوم من قبل، فلا يُضاف طابع ثانٍ اليوم. عد غدًا لمسح رمز جديد.`,"ok");
+  else setMsg("#joinMsg",`🎁 مرحبًا بك، ${customer.name}! بطاقتك مكتملة ومكافأتك جاهزة، أرِها للموظف.`,"ok");
+}
+$("#switchCardBtn").addEventListener("click",()=>{switchingCard=true;renderMyCard();$("#joinName").focus();});
 
 $("#joinForm").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -242,8 +279,9 @@ $("#joinForm").addEventListener("submit", (e) => {
     addLog(`عميل جديد: ${name} (${customer.code})`);
     setMsg("#joinMsg", "🎉 تم إنشاء بطاقتك بنجاح! أرِ رمزها للموظف عند كل عملية شراء لتجمع طوابعك.", "ok");
   }
-  state.myCode = customer.code;
+  state.myCode = customer.code; switchingCard=false;
   save(); renderAll();
+  if(pendingDailyScan){pendingDailyScan=false;handleDailyScan(customer);}
 });
 
 // ---------- الخدام ----------
@@ -257,12 +295,9 @@ $("#staffForm").addEventListener("submit", (e) => {
 let busy=false;
 $("#addStampBtn").addEventListener("click", () => {
   if (!staffCustomer||busy) return; busy=true; setTimeout(()=>busy=false,800);
-  if (staffCustomer.stamps >= state.settings.stampsNeeded)
-    return setMsg("#staffMsg", "البطاقة مكتملة — يرجى تأكيد المكافأة أولًا.", "err");
-  staffCustomer.stamps += 1;
-  staffCustomer.totalStamps += 1;
-  staffCustomer.lastVisit = Date.now();
-  addLog(`طابع جديد للعميل ${staffCustomer.name} (${staffCustomer.stamps}/${state.settings.stampsNeeded})`);
+  const award=awardDailyStamp(staffCustomer,"الموظف");
+  if (award==="full") return setMsg("#staffMsg", "البطاقة مكتملة — يرجى تأكيد المكافأة أولًا.", "err");
+  if (award==="already") return setMsg("#staffMsg", "لقد حصل هذا العميل على طابع اليوم من قبل. طابع واحد فقط في اليوم.", "err");
   save(); renderAll();
   setMsg("#staffMsg",
     staffCustomer.stamps >= state.settings.stampsNeeded
@@ -358,15 +393,26 @@ $("#exportCsvBtn").addEventListener("click", () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
-$("#printPosterBtn").addEventListener("click", () => window.print());
 
 // ---------- الوصول من QR ----------
 // ?card=CL-XXXX : الزبون سكانا QR ديال بطاقتو. ?join=1 : سكانا ملصق المقهى.
 (function fromQr() {
   const params = new URLSearchParams(location.search);
   const code = params.get("card");
-  if (code && findCustomer(code)) state.myCode = findCustomer(code).code;
-  if (params.get("join")) setMsg("#joinMsg", "✨ مرحبًا بك! يسعدنا انضمامك. أدخل اسمك ورقم هاتفك لتحصل على بطاقتك وتخفيض مميز لك وحدك.", "ok");
+  if (code && findCustomer(code)) { state.myCode = findCustomer(code).code; save(); }
+  const scan=params.get("scan");
+  if(scan){
+    if(validDailyToken(scan)){
+      pendingDailyScan=true;
+      const me=state.myCode?findCustomer(state.myCode):null;
+      // التأجيل حتى يترسم DOM كاملاً في أسفل الملف
+      if(me) setTimeout(()=>{pendingDailyScan=false;handleDailyScan(me);},0);
+      else setTimeout(()=>setMsg("#joinMsg","✨ مرحبًا بك! لقد مسحتَ رمز اليوم بنجاح. أدخل اسمك ورقم هاتفك مرة واحدة فقط، واحصل على بطاقتك وطابعك الأول وتخفيض مميز لك وحدك.","ok"),0);
+    } else {
+      setTimeout(()=>setMsg("#joinMsg","انتهت صلاحية هذا الرمز. يرجى مسح رمز اليوم المعروض على هاتف صاحب المقهى.","err"),0);
+    }
+  }
+  if (params.get("join")) setMsg("#joinMsg", "✨ مرحبًا بك! يسعدنا انضمامك. أدخل اسمك ورقم هاتفك مرة واحدة فقط لتحصل على بطاقتك وتخفيض مميز لك وحدك.", "ok");
 })();
 
 renderPin();

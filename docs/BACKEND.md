@@ -8,4 +8,6 @@ Static QR self-stamp, trusting frontend balance, no idempotency double-click/ret
 ## Khadija steps (account creation only she can do)
 1. Create free Supabase account/project (no card). 2. SQL Editor paste supabase/schema.sql run. 3. Auth create owner user. 4. Insert cafe + membership (Hana gives exact SQL with her user id). 5. Copy Project URL + anon/publishable key into config.js (public, safe with RLS; never service_role). 6. Hana wires Supabase adapter + login UI, tests two cafés isolation, then pilot one café.
 ## Remaining before real café
-Supabase adapter/login, rate limiting join, daily stamp cap option, backup export routine, privacy notice, staff training poster.
+Supabase adapter/login, rate limiting join, backup export routine, privacy notice, staff training poster.
+## Daily rotating QR product rules (Khadija, 23 Dec 2026)
+Owner phone/tablet display page shows today's QR fullscreen, auto-rotates daily; never print it (photo of yesterday must fail). Customer scans: first time name+phone once -> card + first stamp; afterwards saved card identity, scan adds stamp directly, no re-entry, no queue, staff does nothing. Hard rule one stamp/day/customer including staff path. Production enforcement server-side only: HMAC-signed daily token (secret server-side), server date Africa/Casablanca, DB unique partial index one_stamp_per_day(cafe_id,customer_id,stamp_date) where kind='stamp'. Local demo token is a public date hash = concept proof, not security.

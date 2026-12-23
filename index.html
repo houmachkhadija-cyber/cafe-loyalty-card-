@@ -11,9 +11,9 @@
     <p class="eyebrow">☕ بطاقة الوفاء الرقمية</p>
     <p class="welcome">مرحبًا بك! ✨</p>
     <h1 id="cafeName">مقهى النور</h1>
-    <p class="tagline">يسعدنا انضمامك إلينا. امسح الرمز، واجمع طوابعك، واستمتع بتخفيض مميز لك وحدك.</p>
+    <p class="tagline">يسعدنا انضمامك إلينا. امسح رمز اليوم، واجمع طابعًا واحدًا كل يوم، واستمتع بتخفيض مميز لك وحدك.</p>
     <p id="offerLine" class="offer-pill">اجمع 5 طوابع واحصل على مكافأتك</p>
-    <ol class="steps"><li><span>1</span>امسح الرمز</li><li><span>2</span>أنشئ بطاقتك</li><li><span>3</span>اجمع واحصل على مكافأتك</li></ol>
+    <ol class="steps"><li><span>1</span>امسح الرمز</li><li><span>2</span>أنشئ بطاقتك مرة واحدة</li><li><span>3</span>امسح كل يوم واحصل على مكافأتك</li></ol>
   </header>
 
   <nav class="tabs" role="tablist">
@@ -27,8 +27,8 @@
     <section id="tab-customer" class="panel active">
       <div class="card">
         <h2>بطاقة وفائك</h2>
-        <p class="hint">أهلًا بك في عائلة وفائنا. أنشئ بطاقتك في أقل من دقيقة، واجمع طابعًا مع كل عملية شراء حتى تصل إلى مكافأتك.</p>
-        <button id="scanBtn" type="button" class="ghost">📷 محاكاة مسح الرمز</button>
+        <p class="hint">أهلًا بك في عائلة وفائنا. أنشئ بطاقتك مرة واحدة فقط، ثم امسح رمز اليوم في كل زيارة ليُضاف طابع واحد في اليوم تلقائيًا، بلا إعادة إدخال وبلا انتظار.</p>
+        <button id="scanBtn" type="button" class="ghost">📷 محاكاة مسح رمز اليوم</button>
 
         <form id="joinForm">
           <label>الاسم
@@ -49,7 +49,8 @@
           <p class="mycard-name" id="myName"></p>
           <canvas id="qrCanvas" width="180" height="180" aria-label="رمز بطاقتي"></canvas>
           <p class="code" id="myCode" dir="ltr"></p>
-          <p class="hint">أرِ هذا الرمز للموظف عند كل عملية شراء، أو أعطه رمز بطاقتك، ليُضاف طابعك الجديد.</p>
+          <p class="hint">بطاقتك محفوظة على هذا الهاتف. في زيارتك القادمة امسح رمز اليوم فقط، وسيُضاف طابعك تلقائيًا. أرِ هذا الرمز للموظف عند استخدام المكافأة.</p>
+          <button id="switchCardBtn" type="button" class="ghost" hidden>ليست بطاقتك؟ إنشاء بطاقة أخرى</button>
           <div class="progress" aria-hidden="true"><div id="myProgress"></div></div>
           <div id="myStamps" class="stamps" aria-label="الطوابع"></div>
           <p id="myStatus" class="msg"></p>
@@ -115,17 +116,18 @@
         </form>
         <p id="settingsMsg" class="msg" role="status"></p>
 
-        <h3>ملصق رمز المقهى</h3>
-        <p class="hint">اطبع الملصق وضعه على الطاولات: يمسح العميل الرمز وينشئ بطاقته فورًا.</p>
+        <h3>رمز اليوم على هاتف صاحب المقهى</h3>
+        <p class="hint">اعرض هذا الرمز على هاتفك أو جهازك اللوحي عند الصندوق. يتجدد تلقائيًا كل يوم، فصورة رمز اليوم لا تعمل غدًا. يمسحه العميل في ثوانٍ، بلا صف وبلا عمل إضافي للموظف.</p>
+        <p class="hint" id="dailyDate"></p>
         <div id="posterPreview" class="poster">
           <p class="eyebrow">☕ بطاقة الوفاء الرقمية</p>
           <p class="poster-cafe" id="posterCafe"></p>
           <canvas id="posterQr" width="260" height="260" aria-label="رمز الملصق"></canvas>
           <p class="poster-offer" id="posterOffer"></p>
-          <p class="hint">امسح الرمز وأنشئ بطاقتك في دقيقة واحدة</p>
+          <p class="hint">مرحبًا بك! امسح رمز اليوم واحصل على طابعك وتخفيض مميز لك وحدك</p>
         </div>
-        <button id="printPosterBtn" type="button" class="ghost">🖨️ طباعة الملصق</button>
-        <a class="poster-link" href="poster.html" target="_blank" rel="noopener">فتح صفحة الملصق في نافذة مستقلة</a>
+        <a class="poster-link" id="displayLink" href="display.html" target="_blank" rel="noopener">📱 فتح صفحة عرض رمز اليوم بملء الشاشة</a>
+        <p class="hint">لا تطبع رمز اليوم: الطباعة تنتهي صلاحيتها غدًا. العرض على الهاتف هو الطريقة الصحيحة.</p>
 
         <h3>تصدير بيانات العملاء</h3>
         <button id="exportCsvBtn" type="button" class="ghost">⬇️ تنزيل بيانات العملاء (CSV)</button>

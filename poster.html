@@ -27,8 +27,7 @@
     <h1 id="cafeName">مقهى النور</h1>
     <canvas id="posterQr" width="340" height="340" aria-label="رمز بطاقة الوفاء"></canvas>
     <p class="offer" id="offerLine"></p>
-    <p class="hint">امسح الرمز بهاتفك، وأدخل اسمك ورقم هاتفك، وأنشئ بطاقتك في دقيقة واحدة.<br>
-    كل عملية شراء تمنحك طابعًا، واستمتع بتخفيض مميز لك وحدك.</p>
+    <p class="hint">هذا رمز اليوم فقط، ولا يُطبع لأن صلاحيته تنتهي غدًا. اعرض صفحة رمز اليوم على هاتف صاحب المقهى.<br>امسحه لتحصل على طابع واحد اليوم، واستمتع بتخفيض مميز لك وحدك.</p>
     <button type="button" onclick="window.print()">🖨️ طباعة الملصق</button>
   </div>
   <script src="qr.js"></script>
@@ -36,15 +35,19 @@
     // إعدادات المقهى من نفس localStorage ديال التطبيق (إلا تبدلات في لوحة مول المقهى)
     let settings = { cafeName: "مقهى النور", stampsNeeded: 5, reward: "خصم 50% على مشروبك القادم" };
     try {
-      const saved = JSON.parse(localStorage.getItem("cafe-loyalty-v2") || "null");
+      const saved = JSON.parse(localStorage.getItem("cafe-loyalty-v2:"+((new URLSearchParams(location.search).get("cafe")||"default").toLowerCase().replace(/[^a-z0-9-]/g,"")||"default")) || "null");
       if (saved && saved.settings) settings = saved.settings;
     } catch (e) { /* الإعدادات الافتراضية */ }
     document.getElementById("cafeName").textContent = settings.cafeName;
     document.getElementById("offerLine").textContent =
       "اجمع " + settings.stampsNeeded + " طوابع واحصل على: " + settings.reward;
     // رابط صفحة البطاقة: نفس المجلد، index.html?join=1
+    const cafeId=(new URLSearchParams(location.search).get("cafe")||"default").toLowerCase().replace(/[^a-z0-9-]/g,"")||"default";
+    const dk=new Date(); const dateKey=dk.getFullYear()+"-"+String(dk.getMonth()+1).padStart(2,"0")+"-"+String(dk.getDate()).padStart(2,"0");
+    let h=2166136261; const s=cafeId+"|"+dateKey+"|cafe-loyalty-daily"; for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}
+    const token=dateKey.replaceAll("-","")+"-"+(h>>>0).toString(36).toUpperCase().padStart(7,"0").slice(0,7);
     const base = location.href.split(/[?#]/)[0].replace(/poster\.html$/, "");
-    const joinUrl = location.protocol.startsWith("http") ? base + "?join=1" : base;
+    const joinUrl = location.protocol.startsWith("http") ? base + "?cafe="+encodeURIComponent(cafeId)+"&scan="+encodeURIComponent(token) : token;
     drawQr(document.getElementById("posterQr"), joinUrl);
   </script>
 </body>
