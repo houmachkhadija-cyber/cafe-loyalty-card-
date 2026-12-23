@@ -273,6 +273,31 @@ function setMsg(sel, text, kind) {
   el.className = "msg" + (kind ? " " + kind : "");
 }
 
+// ---------- صفحات منفصلة حسب الدور ----------
+const pageRole = location.pathname.includes('admin.html')?'admin':location.pathname.includes('owner.html')?'owner':location.pathname.includes('staff.html')?'staff':'customer';
+(function applyRolePage(){
+  const panel = pageRole==='admin'||pageRole==='owner' ? 'owner' : pageRole;
+  document.querySelector('.tabs').hidden=true;
+  document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id==='tab-'+panel));
+  const titles={admin:'لوحة المشرفة — إنشاء المحلات',owner:'لوحة صاحب المحل',staff:'لوحة الموظف',customer:'بطاقة وفائك'};
+  document.title=titles[pageRole];
+  if(pageRole==='admin'){
+    // Khadija only: login + create business; hide owner business data controls
+    ['.stats','#settingsForm','#posterPreview','#displayLink','#exportCsvBtn','#logList','#resetBtn','#claimInviteBtn'].forEach(sel=>{const e=document.querySelector(sel);if(e)e.hidden=true;});
+    document.querySelectorAll('#tab-owner h3').forEach(h=>{if(!h.textContent.includes('إنشاء محل'))h.hidden=true;});
+    const ul=document.querySelector('#inactiveList'); if(ul)ul.hidden=true;
+  }
+  if(pageRole==='owner'){
+    const f=document.querySelector('#adminCreateForm'); if(f)f.hidden=true;
+    document.querySelectorAll('#tab-owner h3').forEach(h=>{if(h.textContent.includes('إنشاء محل'))h.hidden=true;});
+    const m=document.querySelector('#adminCreateMsg'); if(m)m.hidden=true;
+    // staff link for this business only
+    const a=document.createElement('a');a.className='poster-link';a.href='staff.html?cafe='+encodeURIComponent(cafeId);a.textContent='🔗 رابط الموظف لهذا المحل (انسخه وأعطه لموظفك)';a.target='_blank';
+    document.querySelector('#tab-owner .card').appendChild(a);
+    const c=document.createElement('a');c.className='poster-link';c.href='index.html?cafe='+encodeURIComponent(cafeId);c.textContent='🎴 رابط الزبناء / رمز اليوم';c.target='_blank';
+    document.querySelector('#tab-owner .card').appendChild(c);
+  }
+})();
 // ---------- التبويبات ----------
 document.querySelectorAll(".tab").forEach((tab) => {
   tab.addEventListener("click", () => {
@@ -484,7 +509,7 @@ $("#claimInviteBtn")?.addEventListener("click",async()=>{
 $("#adminCreateForm")?.addEventListener("submit",async(e)=>{e.preventDefault();
   const b={name:$("#newBizName").value.trim(),slug:$("#newBizSlug").value.trim().toLowerCase(),businessType:$("#newBizType").value,ownerEmail:$("#newBizOwnerEmail").value.trim().toLowerCase(),stampsNeeded:parseInt($("#newBizStamps").value,10),reward:$("#newBizReward").value.trim()};
   if(!/^[a-z0-9-]{2,40}$/.test(b.slug))return setMsg("#adminCreateMsg","المعرّف slug يجب أن يكون حروفًا إنجليزية صغيرة وأرقامًا وشرطات.","err");
-  const link=pageUrl()+"?cafe="+encodeURIComponent(b.slug);
+  const link=pageUrl().replace(/admin\.html.*$/,"owner.html")+"?cafe="+encodeURIComponent(b.slug); const customerLink=pageUrl().replace(/admin\.html.*$/,"index.html")+"?cafe="+encodeURIComponent(b.slug);
   if(remoteReady){
     if(!CafeRemote.user())return setMsg("#adminCreateMsg","سجّلي الدخول أولًا بحساب المشرفة.","err");
     try{await CafeRemote.adminCreateBusiness(b);

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>بطاقة الوفاء الرقمية</title>
+  <link rel="stylesheet" href="style.css?v=20261224">
+  <meta name="theme-color" content="#8a4b16">
+  <link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+  <header class="top">
+    <p class="eyebrow"><span class="biz-icon">🏪</span> بطاقة الوفاء الرقمية</p>
+    <p class="welcome">مرحبًا بك! ✨</p>
+    <h1 id="cafeName">مقهى النور</h1>
+    <p class="tagline">يسعدنا انضمامك إلينا. امسح رمز اليوم، واجمع طابعًا واحدًا كل يوم، واستمتع بتخفيض مميز لك وحدك.</p>
+    <p id="modeBanner" class="hint" role="status"></p>
+    <p id="offerLine" class="offer-pill">اجمع 5 طوابع واحصل على مكافأتك</p>
+    <ol class="steps"><li><span>1</span>امسح الرمز</li><li><span>2</span>أنشئ بطاقتك مرة واحدة</li><li><span>3</span>امسح كل يوم واحصل على مكافأتك</li></ol>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" class="tab active" data-tab="customer">بطاقتي</button>
+    <button type="button" class="tab" data-tab="staff">الموظف</button>
+    <button type="button" class="tab" data-tab="owner">صاحب المحل</button>
+  </nav>
+
+  <main>
+    <!-- العميل -->
+    <section id="tab-customer" class="panel active">
+      <div class="card">
+        <h2>بطاقة وفائك</h2>
+        <p class="hint">أهلًا بك في عائلة وفائنا. أنشئ بطاقتك مرة واحدة فقط، ثم امسح رمز اليوم في كل زيارة ليُضاف طابع واحد في اليوم تلقائيًا، بلا إعادة إدخال وبلا انتظار.</p>
+        <button id="scanBtn" type="button" class="ghost">📷 محاكاة مسح رمز اليوم</button>
+
+        <form id="joinForm">
+          <label>الاسم
+            <input id="joinName" type="text" maxlength="60" placeholder="مثال: ياسين" autocomplete="name" required>
+          </label>
+          <label>رقم الهاتف
+            <input id="joinPhone" type="tel" inputmode="tel" maxlength="16" placeholder="06xxxxxxxx" autocomplete="tel" required>
+          </label>
+          <label class="check">
+            <input id="joinConsent" type="checkbox">
+            أوافق على تلقّي رسائل المحل وعروضه المميزة (اختياري)
+          </label>
+          <button type="submit">أنشئ بطاقتي الآن ✨</button>
+        </form>
+        <p id="joinMsg" class="msg" role="status"></p>
+
+        <div id="myCard" class="mycard" hidden>
+          <p class="mycard-name" id="myName"></p>
+          <canvas id="qrCanvas" width="180" height="180" aria-label="رمز بطاقتي"></canvas>
+          <p class="code" id="myCode" dir="ltr"></p>
+          <p class="hint">بطاقتك محفوظة على هذا الهاتف. في زيارتك القادمة امسح رمز اليوم فقط، وسيُضاف طابعك تلقائيًا. أرِ هذا الرمز للموظف عند استخدام المكافأة.</p>
+          <button id="switchCardBtn" type="button" class="ghost" hidden>ليست بطاقتك؟ إنشاء بطاقة أخرى</button>
+          <div class="progress" aria-hidden="true"><div id="myProgress"></div></div>
+          <div id="myStamps" class="stamps" aria-label="الطوابع"></div>
+          <p id="myStatus" class="msg"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- الموظف -->
+    <section id="tab-staff" class="panel">
+      <div class="card">
+        <h2>إضافة طابع أو تأكيد مكافأة</h2>
+        <form id="pinForm">
+          <label>رمز الموظف (PIN)
+            <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" required>
+          </label>
+          <button type="submit">فتح واجهة الموظف</button>
+          <p class="hint">هذا قفل محلي بسيط للوضع التجريبي فقط؛ في وضع Supabase الحماية الحقيقية هي تسجيل دخول صاحب/موظف المحل.</p>
+        </form>
+        <p id="pinMsg" class="msg" role="status"></p>
+        <div id="staffArea" hidden>
+        <button id="lockBtn" type="button" class="ghost">🔒 إغلاق واجهة الموظف</button>
+        <p class="hint">أدخل رمز بطاقة العميل أو رقم هاتفه. لا يستطيع العميل إضافة طابع إلى بطاقته بنفسه.</p>
+        <form id="staffForm">
+          <label>رمز البطاقة أو رقم الهاتف
+            <input id="staffQuery" type="text" placeholder="CL-XXXX ولا 06xxxxxxxx" required>
+          </label>
+          <button type="submit" class="ghost">البحث عن العميل</button>
+        </form>
+        <p id="staffMsg" class="msg" role="status"></p>
+        <div id="staffResult" hidden>
+          <p class="mycard-name" id="staffName"></p>
+          <div id="staffStamps" class="stamps"></div>
+          <p id="staffStatus" class="msg"></p>
+          <button id="addStampBtn" type="button">➕ إضافة طابع (عملية شراء جديدة)</button>
+          <button id="redeemBtn" type="button" class="reward" hidden>🎁 تأكيد استخدام المكافأة</button>
+        </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- صاحب المحل -->
+    <section id="tab-owner" class="panel">
+      <div class="card">
+        <h2>لوحة صاحب المحل</h2>
+        <form id="ownerLoginForm">
+          <label>بريد صاحب المحل <input id="ownerEmail" type="email" autocomplete="username"></label>
+          <label>كلمة السر <input id="ownerPassword" type="password" autocomplete="current-password"></label>
+          <button type="submit" class="ghost">تسجيل الدخول إلى Supabase</button>
+          <button type="button" id="ownerLogoutBtn" class="ghost" hidden>تسجيل الخروج</button>
+          <p class="hint" id="ownerAuthMsg">في وضع Supabase، بيانات العملاء لا تظهر إلا بعد تسجيل دخول صاحب/موظف المحل.</p>
+        </form>
+        <h3>محلاتي</h3>
+        <p class="hint">بعد تسجيل الدخول تظهر هنا المحلات المرتبطة بحسابك فقط، ولا ترى بيانات أي محل آخر.</p>
+        <ul id="myBusinesses" class="list"><li>سجّل الدخول لعرض محلاتك.</li></ul>
+        <button type="button" id="claimInviteBtn" class="ghost">قبول دعوة صاحب محل لهذا المحل</button>
+        <p id="claimMsg" class="msg" role="status"></p>
+        <h3>إنشاء محل جديد (للمشرفة فقط)</h3>
+        <p class="hint">خديجة تنشئ المحل وتدعو صاحبه ببريده. صاحب المحل ينشئ كلمة سره بنفسه من رابط الدعوة/التسجيل، ثم يسجّل الدخول ويقبل الدعوة. لا تُرسَل كلمات السر أبدًا في المحادثة.</p>
+        <form id="adminCreateForm">
+          <label>اسم المحل <input id="newBizName" type="text" required maxlength="80" placeholder="مثال: ملابس الأندلس"></label>
+          <label>المعرّف في الرابط (slug) <input id="newBizSlug" type="text" required dir="ltr" pattern="[a-z0-9-]{2,40}" placeholder="andalus-clothes"></label>
+          <label>نوع النشاط <select id="newBizType">
+            <option value="cafe">☕ مقهى</option><option value="clothing">👕 محل ملابس</option>
+            <option value="restaurant">🍽️ مطعم</option><option value="salon">💇 صالون تجميل</option>
+            <option value="grocery">🛒 بقالة / سوبر ماركت</option><option value="bakery">🥐 مخبزة وحلويات</option>
+            <option value="other">🏪 نشاط آخر</option></select></label>
+          <label>بريد صاحب المحل <input id="newBizOwnerEmail" type="email" required dir="ltr" placeholder="owner@example.com"></label>
+          <label>عدد الطوابع <input id="newBizStamps" type="number" min="2" max="20" value="5" required></label>
+          <label>المكافأة <input id="newBizReward" type="text" required maxlength="120" placeholder="خصم 20% على مشترياتك القادمة"></label>
+          <button type="submit">إنشاء المحل ودعوة صاحبه</button>
+        </form>
+        <p id="adminCreateMsg" class="msg" role="status"></p>
+        <div class="stats">
+          <div><strong id="statCustomers">0</strong><span>عميل</span></div>
+          <div><strong id="statStamps">0</strong><span>طابع مُنح</span></div>
+          <div><strong id="statRewards">0</strong><span>مكافأة استُخدمت</span></div>
+        </div>
+
+        <h3>العملاء الغائبون</h3>
+        <p class="hint" id="inactiveHint"></p>
+        <ul id="inactiveList" class="list"></ul>
+
+        <h3>إعدادات المحل</h3>
+        <form id="settingsForm">
+          <label>اسم المحل <input id="setCafe" type="text" required></label>
+          <label>نوع النشاط <select id="setBizType">
+            <option value="cafe">☕ مقهى</option><option value="clothing">👕 محل ملابس</option>
+            <option value="restaurant">🍽️ مطعم</option><option value="salon">💇 صالون تجميل</option>
+            <option value="grocery">🛒 بقالة / سوبر ماركت</option><option value="bakery">🥐 مخبزة وحلويات</option>
+            <option value="other">🏪 نشاط آخر</option></select></label>
+          <label>عدد الطوابع اللازمة للمكافأة <input id="setStamps" type="number" min="2" max="20" required></label>
+          <label>المكافأة <input id="setReward" type="text" required></label>
+          <label>مدة الغياب (بالأيام) <input id="setInactive" type="number" min="1" max="365" required></label>
+          <label>رمز الموظف PIN (من 4 إلى 8 أرقام) <input id="setPin" type="password" autocomplete="new-password" inputmode="numeric" pattern="[0-9]{4,8}" required></label>
+          <button type="submit">حفظ الإعدادات</button>
+        </form>
+        <p id="settingsMsg" class="msg" role="status"></p>
+
+        <h3>رمز اليوم على هاتف صاحب المحل</h3>
+        <p class="hint">اعرض هذا الرمز على هاتفك أو جهازك اللوحي عند الصندوق. يتجدد تلقائيًا كل يوم، فصورة رمز اليوم لا تعمل غدًا. يمسحه العميل في ثوانٍ، بلا صف وبلا عمل إضافي للموظف.</p>
+        <p class="hint" id="dailyDate"></p>
+        <div id="posterPreview" class="poster">
+          <p class="eyebrow"><span class="biz-icon">🏪</span> بطاقة الوفاء الرقمية</p>
+          <p class="poster-cafe" id="posterCafe"></p>
+          <canvas id="posterQr" width="260" height="260" aria-label="رمز الملصق"></canvas>
+          <p class="poster-offer" id="posterOffer"></p>
+          <p class="hint">مرحبًا بك! امسح رمز اليوم واحصل على طابعك وتخفيض مميز لك وحدك</p>
+        </div>
+        <a class="poster-link" id="displayLink" href="display.html" target="_blank" rel="noopener">📱 فتح صفحة عرض رمز اليوم بملء الشاشة</a>
+        <p class="hint">لا تطبع رمز اليوم: الطباعة تنتهي صلاحيتها غدًا. العرض على الهاتف هو الطريقة الصحيحة.</p>
+
+        <h3>تصدير بيانات العملاء</h3>
+        <button id="exportCsvBtn" type="button" class="ghost">⬇️ تنزيل بيانات العملاء (CSV)</button>
+        <p class="hint">يُفتح ملف CSV في Excel أو Google Sheets، ويحتوي على أرقام الهواتف، لذا احفظه بأمان ولا تشاركه.</p>
+
+        <h3>أحدث العمليات</h3>
+        <ul id="logList" class="list"></ul>
+
+        <button id="resetBtn" type="button" class="danger ghost">استعادة البيانات التجريبية</button>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>وضع Supabase: البيانات مشتركة ومحمية بـRLS. عند تعذر الاتصال يظهر وضع تجريبي محلي بوضوح ولا يُخلط مع البيانات الحقيقية.</p>
+  </footer>
+
+  <script src="config.js?v=20261224"></script>
+  <script src="data.js?v=20261224"></script>
+  <script src="qr.js?v=20261224"></script>
+  <script src="app.js?v=20261224"></script>
+</body>
+</html>

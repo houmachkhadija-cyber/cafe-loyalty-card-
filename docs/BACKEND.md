@@ -22,3 +22,10 @@ Interim security: claim_daily_stamp trusts unguessable customer UUID + DB one/da
 Roles: platform admin (Khadija, `platform_admins`) creates business + owner invitation via `admin_create_business` RPC; owner/staff via `memberships`; customers no account.
 Owner invitation flow: 1) Admin signs in, Owner tab -> create business (name, slug, type, owner email, stamps, reward). 2) Invite owner in Supabase Auth (Dashboard invite) OR owner signs up himself — he creates his own password, never sent in chat. 3) Owner opens `?cafe=slug`, signs in with invited email, clicks claim invitation (`claim_business_invitation`, confirmed-email match, 14-day expiry). 4) Owner panel lists ONLY his businesses (RLS own membership); customers/transactions RLS member-only, so no other business data.
 One-time setup: run `supabase/generalize-business.sql` (idempotent) in SQL Editor, then bootstrap admin row with Khadija Auth email (comment at file end).
+
+## Separate role pages
+- `admin.html` — Khadija platform admin only: create business + invite owner. Server check: platform_admins.
+- `owner.html?cafe=SLUG` — owner only own business (RLS membership owner), controls, daily QR, staff link `staff.html?cafe=SLUG`, customer link `index.html?cafe=SLUG`. Khadija cannot enter owner data unless member.
+- `staff.html?cafe=SLUG` — staff only: PIN/login, stamp/redeem for that business.
+- `index.html?cafe=SLUG` — customer only: card, daily scan.
+Run `supabase/roles-pages.sql` once for staff invitations.
