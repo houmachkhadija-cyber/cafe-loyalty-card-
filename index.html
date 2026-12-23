@@ -44,9 +44,9 @@
 
         <div id="myCard" class="mycard" hidden>
           <p class="mycard-name" id="myName"></p>
-          <canvas id="qrCanvas" width="180" height="180" aria-label="QR تجريبي"></canvas>
+          <canvas id="qrCanvas" width="180" height="180" aria-label="QR بطاقتي"></canvas>
           <p class="code" id="myCode" dir="ltr"></p>
-          <p class="hint">QR تجريبي للمحاكاة — وري هاد الكود للخدام باش يزيد ليك طابع.</p>
+          <p class="hint">QR حقيقي فيه رابط بطاقتك — وريه للخدام، ولا عطيه الكود.</p>
           <div id="myStamps" class="stamps" aria-label="الطوابع"></div>
           <p id="myStatus" class="msg"></p>
         </div>
@@ -57,6 +57,16 @@
     <section id="tab-staff" class="panel">
       <div class="card">
         <h2>زيد طابع ولا أكد مكافأة</h2>
+        <form id="pinForm">
+          <label>رمز الخدام PIN
+            <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" required>
+          </label>
+          <button type="submit">فتح واجهة الخدام</button>
+          <p class="hint">الرمز التجريبي الافتراضي 1234 — بدلو من إعدادات مول المقهى. هادا غير قفل بسيط في المتصفح، ماشي حماية حقيقية.</p>
+        </form>
+        <p id="pinMsg" class="msg" role="status"></p>
+        <div id="staffArea" hidden>
+        <button id="lockBtn" type="button" class="ghost">🔒 سكر واجهة الخدام</button>
         <p class="hint">الخدام كيدخل كود البطاقة ولا رقم الهاتف ديال الزبون. الزبون بوحدو ما يقدرش يزيد طابع لراسو.</p>
         <form id="staffForm">
           <label>كود البطاقة ولا رقم الهاتف
@@ -71,6 +81,7 @@
           <p id="staffStatus" class="msg"></p>
           <button id="addStampBtn" type="button">➕ زيد طابع (شراء جديد)</button>
           <button id="redeemBtn" type="button" class="reward" hidden>🎁 أكد استعمال المكافأة</button>
+        </div>
         </div>
       </div>
     </section>
@@ -95,9 +106,26 @@
           <label>عدد الطوابع للمكافأة <input id="setStamps" type="number" min="2" max="20" required></label>
           <label>المكافأة <input id="setReward" type="text" required></label>
           <label>الغياب (بالأيام) <input id="setInactive" type="number" min="1" max="365" required></label>
+          <label>رمز الخدام PIN (4 حتى 8 أرقام) <input id="setPin" type="text" inputmode="numeric" pattern="[0-9]{4,8}" required></label>
           <button type="submit">حفظ الإعدادات</button>
         </form>
         <p id="settingsMsg" class="msg" role="status"></p>
+
+        <h3>ملصق QR للمقهى</h3>
+        <p class="hint">اطبع الملصق وحطو على الطاولات: الزبون كيسكاني وكيصايب بطاقتو.</p>
+        <div id="posterPreview" class="poster">
+          <p class="eyebrow">☕ بطاقة الوفاء الرقمية</p>
+          <p class="poster-cafe" id="posterCafe"></p>
+          <canvas id="posterQr" width="260" height="260" aria-label="QR الملصق"></canvas>
+          <p class="poster-offer" id="posterOffer"></p>
+          <p class="hint">سكاني QR وصايب بطاقتك في دقيقة</p>
+        </div>
+        <button id="printPosterBtn" type="button" class="ghost">🖨️ اطبع الملصق</button>
+        <a class="poster-link" href="poster.html" target="_blank" rel="noopener">فتح صفحة الملصق بوحدها</a>
+
+        <h3>تصدير الزبناء</h3>
+        <button id="exportCsvBtn" type="button" class="ghost">⬇️ نزّل الزبناء CSV</button>
+        <p class="hint">ملف CSV كيفتح في Excel / Google Sheets. فيه أرقام الهاتف — حافظ عليه وما تشاركوش.</p>
 
         <h3>آخر العمليات</h3>
         <ul id="logList" class="list"></ul>
@@ -111,6 +139,7 @@
     <p>نسخة تجريبية مجانية — البيانات محفوظة غير في هاد المتصفح (localStorage). النسخة الحقيقية غادي تحتاج قاعدة بيانات وحسابات للخدام ومول المقهى.</p>
   </footer>
 
+  <script src="qr.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

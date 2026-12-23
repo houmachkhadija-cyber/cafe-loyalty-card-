@@ -1,6 +1,6 @@
 // بطاقة الوفاء — نسخة تجريبية محلية (MVP)
 // كلشي محفوظ في localStorage ديال المتصفح. ما كاين لا خادم لا قاعدة بيانات لا فلوس.
-// النسخة الحقيقية: قاعدة بيانات مشتركة + حسابات للخدام ومول المقهى + QR حقيقي.
+// QR حقيقي (qr.js بلا مكتبة). النسخة الحقيقية: قاعدة بيانات مشتركة + حسابات حقيقية.
 
 "use strict";
 
@@ -16,6 +16,7 @@ function seedState() {
       stampsNeeded: 5,
       reward: "خصم 50% على المشروب الجاي",
       inactiveDays: 30,
+      staffPin: "1234", // رمز تجريبي — بدلو من الإعدادات
     },
     customers: [
       // زبناء تجريبيين باش لوحة مول المقهى تبان خدامة من الأول
@@ -34,7 +35,7 @@ function seedState() {
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) { const s = JSON.parse(raw); if (!s.settings.staffPin) s.settings.staffPin = "1234"; return s; }
   } catch (e) { /* إلا تخربات البيانات، نبداو من جديد */ }
   const s = seedState();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
@@ -65,7 +66,10 @@ function makeCode() {
 }
 
 function findCustomer(query) {
-  const q = String(query).trim().toUpperCase();
+  let raw = String(query).trim();
+  const m = raw.match(/[?&]card=([^&#]+)/i) || raw.match(/\b(CL-[A-Z0-9]+)\b/i);
+  if (m) raw = decodeURIComponent(m[1]);
+  const q = raw.toUpperCase();
   const phone = normalizePhone(query);
   return state.customers.find((c) => c.code === q || c.phone === phone) || null;
 }
@@ -82,24 +86,14 @@ function esc(s) {
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 }
 
-// QR تجريبي: رسم ثابت كيتبدل مع الكود (محاكاة فقط، ماشي QR حقيقي كيتسكاني)
-function drawFakeQr(canvas, text) {
-  const ctx = canvas.getContext("2d");
-  const n = 25, cell = canvas.width / n;
-  let seed = 0;
-  for (const ch of text) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-  const rand = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 4294967296; };
-  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = "#2b2118";
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++)
-    if (rand() > 0.52) ctx.fillRect(x * cell, y * cell, cell, cell);
-  // المربعات الثلاثة ديال زوايا QR
-  const corner = (cx, cy) => {
-    ctx.fillStyle = "#2b2118"; ctx.fillRect(cx * cell, cy * cell, 7 * cell, 7 * cell);
-    ctx.fillStyle = "#fff";    ctx.fillRect((cx + 1) * cell, (cy + 1) * cell, 5 * cell, 5 * cell);
-    ctx.fillStyle = "#2b2118"; ctx.fillRect((cx + 2) * cell, (cy + 2) * cell, 3 * cell, 3 * cell);
-  };
-  corner(0, 0); corner(n - 7, 0); corner(0, n - 7);
+// رابط البطاقة: QR كيحمل رابط الصفحة + كود الزبون، باش السكان يرجعو لبطاقتو.
+// إلا الصفحة مفتوحة من ملف محلي (file://)، QR كيحمل الكود بوحدو.
+function pageUrl() { return location.href.split(/[?#]/)[0]; }
+function cardLink(code) {
+  return location.protocol.startsWith("http") ? pageUrl() + "?card=" + encodeURIComponent(code) : code;
+}
+function joinLink() {
+  return location.protocol.startsWith("http") ? pageUrl() + "?join=1" : pageUrl();
 }
 
 // ---------- العرض ----------
@@ -134,7 +128,7 @@ function renderMyCard() {
   if (!me) return;
   $("#myName").textContent = me.name;
   $("#myCode").textContent = me.code;
-  drawFakeQr($("#qrCanvas"), me.code);
+  drawQr($("#qrCanvas"), cardLink(me.code));
   $("#myStamps").innerHTML = stampsHtml(me);
   $("#myStatus").textContent = statusText(me);
 }
@@ -186,6 +180,11 @@ function renderOwner() {
   $("#setStamps").value = state.settings.stampsNeeded;
   $("#setReward").value = state.settings.reward;
   $("#setInactive").value = state.settings.inactiveDays;
+  $("#setPin").value = state.settings.staffPin;
+  $("#posterCafe").textContent = state.settings.cafeName;
+  $("#posterOffer").textContent =
+    `جمع ${state.settings.stampsNeeded} طوابع وخد: ${state.settings.reward}`;
+  try { drawQr($("#posterQr"), joinLink()); } catch (e) { /* رابط طويل بزاف */ }
 }
 
 function renderAll() { renderHeader(); renderMyCard(); renderStaff(); renderOwner(); }
@@ -285,6 +284,7 @@ $("#settingsForm").addEventListener("submit", (e) => {
     stampsNeeded: stamps,
     reward: $("#setReward").value.trim() || state.settings.reward,
     inactiveDays: inactive,
+    staffPin: /^\d{4,8}$/.test($("#setPin").value.trim()) ? $("#setPin").value.trim() : state.settings.staffPin,
   };
   save(); renderAll();
   setMsg("#settingsMsg", "تحفظات الإعدادات.", "ok");
@@ -298,4 +298,62 @@ $("#resetBtn").addEventListener("click", () => {
   setMsg("#settingsMsg", "رجعات البيانات التجريبية.", "ok");
 });
 
+ // ---------- رمز الخدام PIN (قفل بسيط في المتصفح، ماشي حماية حقيقية) ----------
+let staffUnlocked = sessionStorage.getItem("cafe-staff-unlocked") === "1";
+function renderPin() {
+  $("#pinForm").hidden = staffUnlocked;
+  $("#staffArea").hidden = !staffUnlocked;
+}
+$("#pinForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if ($("#pinInput").value.trim() === state.settings.staffPin) {
+    staffUnlocked = true;
+    sessionStorage.setItem("cafe-staff-unlocked", "1");
+    setMsg("#pinMsg", "", "");
+  } else {
+    setMsg("#pinMsg", "الرمز غلط. عاود المحاولة.", "err");
+  }
+  $("#pinInput").value = "";
+  renderPin();
+});
+$("#lockBtn").addEventListener("click", () => {
+  staffUnlocked = false;
+  sessionStorage.removeItem("cafe-staff-unlocked");
+  renderPin();
+});
+
+// ---------- تصدير CSV ----------
+function csvCell(v) {
+  let s = String(v == null ? "" : v);
+  if (/^[=+\-@]/.test(s)) s = "'" + s; // ضد حقن الصيغ في Excel
+  return '"' + s.replace(/"/g, '""') + '"';
+}
+function customersCsv() {
+  const head = ["code","name","phone","consent","stamps","total_stamps","rewards_used","created_at","last_visit","days_inactive"];
+  const rows = state.customers.map((c) => [
+    c.code, c.name, c.phone, c.consent ? "yes" : "no", c.stamps, c.totalStamps, c.rewardsUsed,
+    new Date(c.createdAt).toISOString(), new Date(c.lastVisit).toISOString(), daysAgo(c.lastVisit),
+  ]);
+  return "\uFEFF" + [head, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
+}
+$("#exportCsvBtn").addEventListener("click", () => {
+  const blob = new Blob([customersCsv()], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "cafe-customers.csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$("#printPosterBtn").addEventListener("click", () => window.print());
+
+// ---------- الوصول من QR ----------
+// ?card=CL-XXXX : الزبون سكانا QR ديال بطاقتو. ?join=1 : سكانا ملصق المقهى.
+(function fromQr() {
+  const params = new URLSearchParams(location.search);
+  const code = params.get("card");
+  if (code && findCustomer(code)) state.myCode = findCustomer(code).code;
+  if (params.get("join")) setMsg("#joinMsg", "📷 مرحبا! دخل الاسم ورقم الهاتف باش تصايب بطاقتك.", "ok");
+})();
+
+renderPin();
 renderAll();
