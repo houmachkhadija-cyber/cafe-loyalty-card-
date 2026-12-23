@@ -15,7 +15,7 @@ function seedState() {
     settings: {
       cafeName: "مقهى النور",
       stampsNeeded: 5,
-      reward: "خصم 50% على المشروب الجاي",
+      reward: "خصم 50% على مشروبك القادم",
       inactiveDays: 30,
       staffPin: "1234", // رمز تجريبي — بدلو من الإعدادات
     },
@@ -119,15 +119,15 @@ function stampsHtml(customer) {
 function statusText(customer) {
   const need = state.settings.stampsNeeded;
   if (customer.stamps >= need)
-    return `🎁 مبروك! كملتي ${need} طوابع. عندك مكافأة: ${state.settings.reward}. وري الكود للخدام باش تستعملها.`;
+    return `🎁 تهانينا! أكملتَ ${need} طوابع، وأصبحت مكافأتك جاهزة: ${state.settings.reward}. أرِ رمز بطاقتك للموظف لاستخدامها.`;
   const left = need - customer.stamps;
-  return `عندك ${customer.stamps} من ${need} طوابع. باقي ليك ${left} ${left === 1 ? "شراء" : "مشتريات"} على المكافأة (${state.settings.reward}).`;
+  return `لديك ${customer.stamps} من ${need} طوابع. لم يتبقَّ لك سوى ${left} ${left === 1 ? "عملية شراء واحدة" : "عمليات شراء"} لتحصل على مكافأتك (${state.settings.reward}). كل زيارة تقرّبك أكثر!`;
 }
 
 function renderHeader() {
   $("#cafeName").textContent = state.settings.cafeName;
   $("#offerLine").textContent =
-    `جمع ${state.settings.stampsNeeded} طوابع وخد مكافأتك: ${state.settings.reward}`;
+    `اجمع ${state.settings.stampsNeeded} طوابع واحصل على مكافأتك: ${state.settings.reward}`;
 }
 
 function renderMyCard() {
@@ -139,6 +139,8 @@ function renderMyCard() {
   try{drawQr($("#qrCanvas"), cardLink(me.code));}catch(e){}
   $("#myStamps").innerHTML = stampsHtml(me);
   $("#myStatus").textContent = statusText(me);
+  const pct = Math.min(100, Math.round(me.stamps / state.settings.stampsNeeded * 100));
+  const bar = $("#myProgress"); if (bar) bar.style.width = pct + "%";
 }
 
 let staffCustomer = null;
@@ -160,7 +162,7 @@ function renderOwner() {
 
   const limit = state.settings.inactiveDays;
   $("#inactiveHint").textContent =
-    `الزبناء اللي ما جاوش من ${limit} يوم ولا كثر. الرسالة كتصيفط غير للي وافقوا على الرسائل، وبيدك عبر واتساب.`;
+    `العملاء الذين لم يزورونا منذ ${limit} يومًا أو أكثر. لا تُرسَل الرسائل إلا إلى من وافقوا عليها، وتُرسَل يدويًا عبر واتساب.`;
   const inactive = cs
     .filter((c) => daysAgo(c.lastVisit) >= limit)
     .sort((a, b) => a.lastVisit - b.lastVisit);
@@ -168,21 +170,21 @@ function renderOwner() {
   $("#inactiveList").innerHTML = inactive.length
     ? inactive.map((c) => {
         const msg = encodeURIComponent(
-          `سلام ${c.name.replace(" (تجريبي)", "")}، توحشناك في ${state.settings.cafeName} ☕ ` +
-          `عندك ${c.stamps} طوابع في بطاقة الوفاء ديالك. مرحبا بيك في أي وقت!`);
+          `مرحبًا ${c.name.replace(" (تجريبي)", "")}، اشتقنا إليك في ${state.settings.cafeName} ☕ ` +
+          `لديك ${c.stamps} طوابع في بطاقة وفائك، ومكافأة مميزة بانتظارك. يسعدنا استقبالك في أي وقت!`);
         const wa = `https://wa.me/212${c.phone.slice(1)}?text=${msg}`;
         return `<li><div class="row">
-          <span><strong>${esc(c.name)}</strong> — غاب ${daysAgo(c.lastVisit)} يوم، عندو ${c.stamps} طوابع
-          ${c.consent ? '<span class="badge">موافق على الرسائل</span>' : '<span class="badge no">ما وافقش على الرسائل</span>'}</span>
-          ${c.consent ? `<a class="wa" href="${wa}" target="_blank" rel="noopener">صيفط واتساب</a>` : ""}
+          <span><strong>${esc(c.name)}</strong> — غائب منذ ${daysAgo(c.lastVisit)} يومًا، ولديه ${c.stamps} طوابع
+          ${c.consent ? '<span class="badge">وافق على الرسائل</span>' : '<span class="badge no">لم يوافق على الرسائل</span>'}</span>
+          ${c.consent ? `<a class="wa" href="${wa}" target="_blank" rel="noopener">إرسال عبر واتساب</a>` : ""}
         </div></li>`;
       }).join("")
-    : "<li>حتى زبون ما غاب هاد المدة. مزيان! 🎉</li>";
+    : "<li>لا يوجد عملاء غائبون خلال هذه المدة. رائع! 🎉</li>";
 
   $("#logList").innerHTML = state.log.length
     ? state.log.slice(0, 10).map((l) =>
         `<li>${esc(l.text)} <span class="badge">${new Date(l.at).toLocaleString("ar-MA")}</span></li>`).join("")
-    : "<li>باقي ما كاينة حتى عملية.</li>";
+    : "<li>لا توجد عمليات بعد.</li>";
 
   $("#setCafe").value = state.settings.cafeName;
   $("#setStamps").value = state.settings.stampsNeeded;
@@ -191,7 +193,7 @@ function renderOwner() {
   $("#setPin").value = state.settings.staffPin;
   $("#posterCafe").textContent = state.settings.cafeName;
   $("#posterOffer").textContent =
-    `جمع ${state.settings.stampsNeeded} طوابع وخد: ${state.settings.reward}`;
+    `اجمع ${state.settings.stampsNeeded} طوابع واحصل على: ${state.settings.reward}`;
   try { drawQr($("#posterQr"), joinLink()); } catch (e) { /* رابط طويل بزاف */ }
 }
 
@@ -214,7 +216,7 @@ document.querySelectorAll(".tab").forEach((tab) => {
 
 // ---------- الزبون ----------
 $("#scanBtn").addEventListener("click", () => {
-  setMsg("#joinMsg", "📷 تسكانا QR ديال المقهى! دخل الاسم ورقم الهاتف باش تصايب بطاقتك.", "ok");
+  setMsg("#joinMsg", "✨ مرحبًا بك! لقد مسحتَ رمز المقهى بنجاح. أدخل اسمك ورقم هاتفك، واحصل على بطاقتك وتخفيض مميز لك وحدك.", "ok");
   $("#joinName").focus();
 });
 
@@ -223,13 +225,13 @@ $("#joinForm").addEventListener("submit", (e) => {
   const name = $("#joinName").value.trim();
   const phone = normalizePhone($("#joinPhone").value);
   const consent = $("#joinConsent").checked;
-  if (!name || name.length>60) return setMsg("#joinMsg", "دخل الاسم ديالك.", "err");
-  if (!validPhone(phone)) return setMsg("#joinMsg", "رقم الهاتف ما صحيحش. مثال: 0612345678", "err");
+  if (!name || name.length>60) return setMsg("#joinMsg", "يرجى إدخال الاسم.", "err");
+  if (!validPhone(phone)) return setMsg("#joinMsg", "رقم الهاتف غير صحيح. مثال: 0612345678", "err");
 
   let customer = state.customers.find((c) => c.phone === phone);
   if (customer) {
     customer.consent = consent; // unchecking revokes consent
-    setMsg("#joinMsg", `مرحبا بيك من جديد ${customer.name}! هادي بطاقتك.`, "ok");
+    setMsg("#joinMsg", `مرحبًا بعودتك، ${customer.name}! هذه بطاقتك، ومكافأتك تقترب.`, "ok");
   } else {
     customer = {
       code: makeCode(), name, phone, consent,
@@ -237,8 +239,8 @@ $("#joinForm").addEventListener("submit", (e) => {
       createdAt: Date.now(), lastVisit: Date.now(),
     };
     state.customers.push(customer);
-    addLog(`زبون جديد: ${name} (${customer.code})`);
-    setMsg("#joinMsg", "تصايبات بطاقتك! وري الكود للخدام مع كل شراء.", "ok");
+    addLog(`عميل جديد: ${name} (${customer.code})`);
+    setMsg("#joinMsg", "🎉 تم إنشاء بطاقتك بنجاح! أرِ رمزها للموظف عند كل عملية شراء لتجمع طوابعك.", "ok");
   }
   state.myCode = customer.code;
   save(); renderAll();
@@ -248,7 +250,7 @@ $("#joinForm").addEventListener("submit", (e) => {
 $("#staffForm").addEventListener("submit", (e) => {
   e.preventDefault();
   staffCustomer = findCustomer($("#staffQuery").value);
-  setMsg("#staffMsg", staffCustomer ? "" : "ما لقينا حتى زبون بهاد الكود ولا الرقم.", staffCustomer ? "" : "err");
+  setMsg("#staffMsg", staffCustomer ? "" : "لم نعثر على أي عميل بهذا الرمز أو الرقم.", staffCustomer ? "" : "err");
   renderStaff();
 });
 
@@ -256,29 +258,29 @@ let busy=false;
 $("#addStampBtn").addEventListener("click", () => {
   if (!staffCustomer||busy) return; busy=true; setTimeout(()=>busy=false,800);
   if (staffCustomer.stamps >= state.settings.stampsNeeded)
-    return setMsg("#staffMsg", "البطاقة عامرة — أكد المكافأة أولاً.", "err");
+    return setMsg("#staffMsg", "البطاقة مكتملة — يرجى تأكيد المكافأة أولًا.", "err");
   staffCustomer.stamps += 1;
   staffCustomer.totalStamps += 1;
   staffCustomer.lastVisit = Date.now();
-  addLog(`طابع جديد لـ${staffCustomer.name} (${staffCustomer.stamps}/${state.settings.stampsNeeded})`);
+  addLog(`طابع جديد للعميل ${staffCustomer.name} (${staffCustomer.stamps}/${state.settings.stampsNeeded})`);
   save(); renderAll();
   setMsg("#staffMsg",
     staffCustomer.stamps >= state.settings.stampsNeeded
-      ? `🎁 ${staffCustomer.name} كمل الطوابع! المكافأة واجدة.`
-      : `تزاد طابع لـ${staffCustomer.name}.`, "ok");
+      ? `🎁 أكمل ${staffCustomer.name} طوابعه! المكافأة جاهزة الآن.`
+      : `تمت إضافة طابع إلى بطاقة ${staffCustomer.name}.`, "ok");
 });
 
 $("#redeemBtn").addEventListener("click", () => {
   if (!staffCustomer||busy) return; busy=true; setTimeout(()=>busy=false,800);
   if (staffCustomer.stamps < state.settings.stampsNeeded)
-    return setMsg("#staffMsg", "المكافأة باقي ما وجداتش.", "err");
+    return setMsg("#staffMsg", "المكافأة ليست جاهزة بعد.", "err");
   // المكافأة كتستعمل مرة وحدة: الطوابع كيرجعو لصفر
   staffCustomer.stamps -= state.settings.stampsNeeded;
   staffCustomer.rewardsUsed += 1;
   staffCustomer.lastVisit = Date.now();
-  addLog(`مكافأة تستعملات: ${staffCustomer.name} (${state.settings.reward})`);
+  addLog(`تم استخدام مكافأة: ${staffCustomer.name} (${state.settings.reward})`);
   save(); renderAll();
-  setMsg("#staffMsg", `🎁 تأكدات المكافأة ديال ${staffCustomer.name}. بقات الطوابع الزائدة في البطاقة.`, "ok");
+  setMsg("#staffMsg", `🎁 تم تأكيد مكافأة ${staffCustomer.name} بنجاح، وبقيت الطوابع الزائدة في بطاقته.`, "ok");
 });
 
 // ---------- مول المقهى ----------
@@ -286,8 +288,8 @@ $("#settingsForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const stamps = parseInt($("#setStamps").value, 10);
   const inactive = parseInt($("#setInactive").value, 10);
-  if (!(stamps >= 2 && stamps <= 20)) return setMsg("#settingsMsg", "عدد الطوابع خاصو يكون بين 2 و20.", "err");
-  if (!(inactive >= 1 && inactive <= 365)) return setMsg("#settingsMsg", "أيام الغياب خاصها تكون بين 1 و365.", "err");
+  if (!(stamps >= 2 && stamps <= 20)) return setMsg("#settingsMsg", "يجب أن يكون عدد الطوابع بين 2 و20.", "err");
+  if (!(inactive >= 1 && inactive <= 365)) return setMsg("#settingsMsg", "يجب أن تكون أيام الغياب بين 1 و365.", "err");
   state.settings = {
     cafeName: $("#setCafe").value.trim() || state.settings.cafeName,
     stampsNeeded: stamps,
@@ -296,15 +298,15 @@ $("#settingsForm").addEventListener("submit", (e) => {
     staffPin: /^\d{4,8}$/.test($("#setPin").value.trim()) ? $("#setPin").value.trim() : state.settings.staffPin,
   };
   save(); renderAll();
-  setMsg("#settingsMsg", "تحفظات الإعدادات.", "ok");
+  setMsg("#settingsMsg", "تم حفظ الإعدادات بنجاح.", "ok");
 });
 
 $("#resetBtn").addEventListener("click", () => {
-  if (!confirm("غادي تمسح كل البيانات وترجع التجريبية من الأول. متأكد؟")) return;
+  if (!confirm("سيتم حذف جميع البيانات واستعادة البيانات التجريبية. هل أنت متأكد؟")) return;
   state = seedState();
   staffCustomer = null;
   save(); renderAll();
-  setMsg("#settingsMsg", "رجعات البيانات التجريبية.", "ok");
+  setMsg("#settingsMsg", "تمت استعادة البيانات التجريبية.", "ok");
 });
 
  // ---------- رمز الخدام PIN (قفل بسيط في المتصفح، ماشي حماية حقيقية) ----------
@@ -315,7 +317,7 @@ function renderPin() {
 }
 $("#pinForm").addEventListener("submit", (e) => {
   e.preventDefault();
-  if(Date.now()<(+sessionStorage.getItem("cafe-pin-lock")||0)) return setMsg("#pinMsg","تسنى دقيقة وعاود.","err");
+  if(Date.now()<(+sessionStorage.getItem("cafe-pin-lock")||0)) return setMsg("#pinMsg","يرجى الانتظار دقيقة ثم المحاولة مجددًا.","err");
   if ($("#pinInput").value.trim() === state.settings.staffPin) {
     staffUnlocked = true;
     sessionStorage.setItem("cafe-staff-unlocked", "1");
@@ -323,7 +325,7 @@ $("#pinForm").addEventListener("submit", (e) => {
   } else {
     const n=(+sessionStorage.getItem("cafe-pin-fails")||0)+1; sessionStorage.setItem("cafe-pin-fails",n);
     if(n>=5){sessionStorage.setItem("cafe-pin-lock",Date.now()+60000);sessionStorage.setItem("cafe-pin-fails",0);}
-    setMsg("#pinMsg", "الرمز غلط. عاود المحاولة.", "err");
+    setMsg("#pinMsg", "الرمز غير صحيح. يرجى المحاولة مجددًا.", "err");
   }
   $("#pinInput").value = "";
   renderPin();
@@ -364,7 +366,7 @@ $("#printPosterBtn").addEventListener("click", () => window.print());
   const params = new URLSearchParams(location.search);
   const code = params.get("card");
   if (code && findCustomer(code)) state.myCode = findCustomer(code).code;
-  if (params.get("join")) setMsg("#joinMsg", "📷 مرحبا! دخل الاسم ورقم الهاتف باش تصايب بطاقتك.", "ok");
+  if (params.get("join")) setMsg("#joinMsg", "✨ مرحبًا بك! يسعدنا انضمامك. أدخل اسمك ورقم هاتفك لتحصل على بطاقتك وتخفيض مميز لك وحدك.", "ok");
 })();
 
 renderPin();

@@ -3,29 +3,32 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>بطاقة الوفاء | Café Loyalty</title>
+  <title>بطاقة الوفاء الرقمية</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="top">
     <p class="eyebrow">☕ بطاقة الوفاء الرقمية</p>
+    <p class="welcome">مرحبًا بك! ✨</p>
     <h1 id="cafeName">مقهى النور</h1>
-    <p id="offerLine">جمع 5 طوابع وخد مكافأتك</p>
+    <p class="tagline">يسعدنا انضمامك إلينا. امسح الرمز، واجمع طوابعك، واستمتع بتخفيض مميز لك وحدك.</p>
+    <p id="offerLine" class="offer-pill">اجمع 5 طوابع واحصل على مكافأتك</p>
+    <ol class="steps"><li><span>1</span>امسح الرمز</li><li><span>2</span>أنشئ بطاقتك</li><li><span>3</span>اجمع واحصل على مكافأتك</li></ol>
   </header>
 
   <nav class="tabs" role="tablist">
-    <button type="button" class="tab active" data-tab="customer">الزبون</button>
-    <button type="button" class="tab" data-tab="staff">الخدام</button>
-    <button type="button" class="tab" data-tab="owner">مول المقهى</button>
+    <button type="button" class="tab active" data-tab="customer">بطاقتي</button>
+    <button type="button" class="tab" data-tab="staff">الموظف</button>
+    <button type="button" class="tab" data-tab="owner">صاحب المقهى</button>
   </nav>
 
   <main>
-    <!-- ===== الزبون ===== -->
+    <!-- العميل -->
     <section id="tab-customer" class="panel active">
       <div class="card">
-        <h2>بطاقتي</h2>
-        <p class="hint">في المقهى الحقيقي، الزبون كيسكاني QR اللي على الطاولة وكيوصل لهاد الصفحة. هنا كنحاكيو السكان بالزر.</p>
-        <button id="scanBtn" type="button" class="ghost">📷 محاكاة سكان QR</button>
+        <h2>بطاقة وفائك</h2>
+        <p class="hint">أهلًا بك في عائلة وفائنا. أنشئ بطاقتك في أقل من دقيقة، واجمع طابعًا مع كل عملية شراء حتى تصل إلى مكافأتك.</p>
+        <button id="scanBtn" type="button" class="ghost">📷 محاكاة مسح الرمز</button>
 
         <form id="joinForm">
           <label>الاسم
@@ -36,107 +39,108 @@
           </label>
           <label class="check">
             <input id="joinConsent" type="checkbox">
-            موافق توصلني رسائل المقهى (اختياري)
+            أوافق على تلقّي رسائل المقهى وعروضه المميزة (اختياري)
           </label>
-          <button type="submit">صايب ليا بطاقتي</button>
+          <button type="submit">أنشئ بطاقتي الآن ✨</button>
         </form>
         <p id="joinMsg" class="msg" role="status"></p>
 
         <div id="myCard" class="mycard" hidden>
           <p class="mycard-name" id="myName"></p>
-          <canvas id="qrCanvas" width="180" height="180" aria-label="QR بطاقتي"></canvas>
+          <canvas id="qrCanvas" width="180" height="180" aria-label="رمز بطاقتي"></canvas>
           <p class="code" id="myCode" dir="ltr"></p>
-          <p class="hint">QR حقيقي فيه رابط بطاقتك — وريه للخدام، ولا عطيه الكود.</p>
+          <p class="hint">أرِ هذا الرمز للموظف عند كل عملية شراء، أو أعطه رمز بطاقتك، ليُضاف طابعك الجديد.</p>
+          <div class="progress" aria-hidden="true"><div id="myProgress"></div></div>
           <div id="myStamps" class="stamps" aria-label="الطوابع"></div>
           <p id="myStatus" class="msg"></p>
         </div>
       </div>
     </section>
 
-    <!-- ===== الخدام ===== -->
+    <!-- الموظف -->
     <section id="tab-staff" class="panel">
       <div class="card">
-        <h2>زيد طابع ولا أكد مكافأة</h2>
+        <h2>إضافة طابع أو تأكيد مكافأة</h2>
         <form id="pinForm">
-          <label>رمز الخدام PIN
+          <label>رمز الموظف (PIN)
             <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" required>
           </label>
-          <button type="submit">فتح واجهة الخدام</button>
-          <p class="hint">الرمز التجريبي الافتراضي 1234 — بدلو من إعدادات مول المقهى. هادا غير قفل بسيط في المتصفح، ماشي حماية حقيقية.</p>
+          <button type="submit">فتح واجهة الموظف</button>
+          <p class="hint">الرمز التجريبي الافتراضي هو 1234، ويمكن تغييره من إعدادات صاحب المقهى. هذا قفل بسيط داخل المتصفح، وليس حماية حقيقية.</p>
         </form>
         <p id="pinMsg" class="msg" role="status"></p>
         <div id="staffArea" hidden>
-        <button id="lockBtn" type="button" class="ghost">🔒 سكر واجهة الخدام</button>
-        <p class="hint">الخدام كيدخل كود البطاقة ولا رقم الهاتف ديال الزبون. الزبون بوحدو ما يقدرش يزيد طابع لراسو.</p>
+        <button id="lockBtn" type="button" class="ghost">🔒 إغلاق واجهة الموظف</button>
+        <p class="hint">أدخل رمز بطاقة العميل أو رقم هاتفه. لا يستطيع العميل إضافة طابع إلى بطاقته بنفسه.</p>
         <form id="staffForm">
-          <label>كود البطاقة ولا رقم الهاتف
+          <label>رمز البطاقة أو رقم الهاتف
             <input id="staffQuery" type="text" placeholder="CL-XXXX ولا 06xxxxxxxx" required>
           </label>
-          <button type="submit" class="ghost">قلب على الزبون</button>
+          <button type="submit" class="ghost">البحث عن العميل</button>
         </form>
         <p id="staffMsg" class="msg" role="status"></p>
         <div id="staffResult" hidden>
           <p class="mycard-name" id="staffName"></p>
           <div id="staffStamps" class="stamps"></div>
           <p id="staffStatus" class="msg"></p>
-          <button id="addStampBtn" type="button">➕ زيد طابع (شراء جديد)</button>
-          <button id="redeemBtn" type="button" class="reward" hidden>🎁 أكد استعمال المكافأة</button>
+          <button id="addStampBtn" type="button">➕ إضافة طابع (عملية شراء جديدة)</button>
+          <button id="redeemBtn" type="button" class="reward" hidden>🎁 تأكيد استخدام المكافأة</button>
         </div>
         </div>
       </div>
     </section>
 
-    <!-- ===== مول المقهى ===== -->
+    <!-- صاحب المقهى -->
     <section id="tab-owner" class="panel">
       <div class="card">
-        <h2>لوحة مول المقهى</h2>
+        <h2>لوحة صاحب المقهى</h2>
         <div class="stats">
-          <div><strong id="statCustomers">0</strong><span>زبون</span></div>
-          <div><strong id="statStamps">0</strong><span>طابع تعطى</span></div>
-          <div><strong id="statRewards">0</strong><span>مكافأة تستعملات</span></div>
+          <div><strong id="statCustomers">0</strong><span>عميل</span></div>
+          <div><strong id="statStamps">0</strong><span>طابع مُنح</span></div>
+          <div><strong id="statRewards">0</strong><span>مكافأة استُخدمت</span></div>
         </div>
 
-        <h3>الزبناء اللي غابو</h3>
+        <h3>العملاء الغائبون</h3>
         <p class="hint" id="inactiveHint"></p>
         <ul id="inactiveList" class="list"></ul>
 
         <h3>إعدادات المقهى</h3>
         <form id="settingsForm">
           <label>اسم المقهى <input id="setCafe" type="text" required></label>
-          <label>عدد الطوابع للمكافأة <input id="setStamps" type="number" min="2" max="20" required></label>
+          <label>عدد الطوابع اللازمة للمكافأة <input id="setStamps" type="number" min="2" max="20" required></label>
           <label>المكافأة <input id="setReward" type="text" required></label>
-          <label>الغياب (بالأيام) <input id="setInactive" type="number" min="1" max="365" required></label>
-          <label>رمز الخدام PIN (4 حتى 8 أرقام) <input id="setPin" type="password" autocomplete="new-password" inputmode="numeric" pattern="[0-9]{4,8}" required></label>
+          <label>مدة الغياب (بالأيام) <input id="setInactive" type="number" min="1" max="365" required></label>
+          <label>رمز الموظف PIN (من 4 إلى 8 أرقام) <input id="setPin" type="password" autocomplete="new-password" inputmode="numeric" pattern="[0-9]{4,8}" required></label>
           <button type="submit">حفظ الإعدادات</button>
         </form>
         <p id="settingsMsg" class="msg" role="status"></p>
 
-        <h3>ملصق QR للمقهى</h3>
-        <p class="hint">اطبع الملصق وحطو على الطاولات: الزبون كيسكاني وكيصايب بطاقتو.</p>
+        <h3>ملصق رمز المقهى</h3>
+        <p class="hint">اطبع الملصق وضعه على الطاولات: يمسح العميل الرمز وينشئ بطاقته فورًا.</p>
         <div id="posterPreview" class="poster">
           <p class="eyebrow">☕ بطاقة الوفاء الرقمية</p>
           <p class="poster-cafe" id="posterCafe"></p>
-          <canvas id="posterQr" width="260" height="260" aria-label="QR الملصق"></canvas>
+          <canvas id="posterQr" width="260" height="260" aria-label="رمز الملصق"></canvas>
           <p class="poster-offer" id="posterOffer"></p>
-          <p class="hint">سكاني QR وصايب بطاقتك في دقيقة</p>
+          <p class="hint">امسح الرمز وأنشئ بطاقتك في دقيقة واحدة</p>
         </div>
-        <button id="printPosterBtn" type="button" class="ghost">🖨️ اطبع الملصق</button>
-        <a class="poster-link" href="poster.html" target="_blank" rel="noopener">فتح صفحة الملصق بوحدها</a>
+        <button id="printPosterBtn" type="button" class="ghost">🖨️ طباعة الملصق</button>
+        <a class="poster-link" href="poster.html" target="_blank" rel="noopener">فتح صفحة الملصق في نافذة مستقلة</a>
 
-        <h3>تصدير الزبناء</h3>
-        <button id="exportCsvBtn" type="button" class="ghost">⬇️ نزّل الزبناء CSV</button>
-        <p class="hint">ملف CSV كيفتح في Excel / Google Sheets. فيه أرقام الهاتف — حافظ عليه وما تشاركوش.</p>
+        <h3>تصدير بيانات العملاء</h3>
+        <button id="exportCsvBtn" type="button" class="ghost">⬇️ تنزيل بيانات العملاء (CSV)</button>
+        <p class="hint">يُفتح ملف CSV في Excel أو Google Sheets، ويحتوي على أرقام الهواتف، لذا احفظه بأمان ولا تشاركه.</p>
 
-        <h3>آخر العمليات</h3>
+        <h3>أحدث العمليات</h3>
         <ul id="logList" class="list"></ul>
 
-        <button id="resetBtn" type="button" class="danger ghost">رجع البيانات التجريبية من الأول</button>
+        <button id="resetBtn" type="button" class="danger ghost">استعادة البيانات التجريبية</button>
       </div>
     </section>
   </main>
 
   <footer>
-    <p>نسخة تجريبية مجانية — البيانات محفوظة غير في هاد المتصفح (localStorage). النسخة الحقيقية غادي تحتاج قاعدة بيانات وحسابات للخدام ومول المقهى.</p>
+    <p>نسخة تجريبية مجانية — تُحفظ البيانات في هذا المتصفح فقط. أما النسخة الحقيقية فتحتاج إلى قاعدة بيانات وحسابات للموظفين وصاحب المقهى.</p>
   </footer>
 
   <script src="config.js"></script>
