@@ -1,0 +1,301 @@
+// بطاقة الوفاء — نسخة تجريبية محلية (MVP)
+// كلشي محفوظ في localStorage ديال المتصفح. ما كاين لا خادم لا قاعدة بيانات لا فلوس.
+// النسخة الحقيقية: قاعدة بيانات مشتركة + حسابات للخدام ومول المقهى + QR حقيقي.
+
+"use strict";
+
+const STORAGE_KEY = "cafe-loyalty-v2";
+const DAY = 24 * 60 * 60 * 1000;
+
+// ---------- الحالة ----------
+function seedState() {
+  const now = Date.now();
+  return {
+    settings: {
+      cafeName: "مقهى النور",
+      stampsNeeded: 5,
+      reward: "خصم 50% على المشروب الجاي",
+      inactiveDays: 30,
+    },
+    customers: [
+      // زبناء تجريبيين باش لوحة مول المقهى تبان خدامة من الأول
+      { code: "CL-DEMO1", name: "سارة (تجريبي)", phone: "0600000001", consent: true,
+        stamps: 3, totalStamps: 8, rewardsUsed: 1, createdAt: now - 80 * DAY, lastVisit: now - 45 * DAY },
+      { code: "CL-DEMO2", name: "عمر (تجريبي)", phone: "0600000002", consent: false,
+        stamps: 1, totalStamps: 6, rewardsUsed: 1, createdAt: now - 70 * DAY, lastVisit: now - 38 * DAY },
+      { code: "CL-DEMO3", name: "ليلى (تجريبي)", phone: "0600000003", consent: true,
+        stamps: 4, totalStamps: 4, rewardsUsed: 0, createdAt: now - 12 * DAY, lastVisit: now - 2 * DAY },
+    ],
+    log: [],
+    myCode: null,
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) { /* إلا تخربات البيانات، نبداو من جديد */ }
+  const s = seedState();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+  return s;
+}
+
+let state = loadState();
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+// ---------- أدوات صغيرة ----------
+const $ = (sel) => document.querySelector(sel);
+
+function normalizePhone(p) {
+  let d = String(p).replace(/[^\d+]/g, "");
+  if (d.startsWith("+212")) d = "0" + d.slice(4);
+  if (d.startsWith("212") && d.length === 12) d = "0" + d.slice(3);
+  return d;
+}
+function validPhone(p) { return /^0[5-7]\d{8}$/.test(p); }
+
+function makeCode() {
+  const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  let code;
+  do {
+    code = "CL-" + Array.from({ length: 5 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+  } while (state.customers.some((c) => c.code === code));
+  return code;
+}
+
+function findCustomer(query) {
+  const q = String(query).trim().toUpperCase();
+  const phone = normalizePhone(query);
+  return state.customers.find((c) => c.code === q || c.phone === phone) || null;
+}
+
+function addLog(text) {
+  state.log.unshift({ text, at: Date.now() });
+  state.log = state.log.slice(0, 30);
+}
+
+function daysAgo(ts) { return Math.floor((Date.now() - ts) / DAY); }
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (ch) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
+
+// QR تجريبي: رسم ثابت كيتبدل مع الكود (محاكاة فقط، ماشي QR حقيقي كيتسكاني)
+function drawFakeQr(canvas, text) {
+  const ctx = canvas.getContext("2d");
+  const n = 25, cell = canvas.width / n;
+  let seed = 0;
+  for (const ch of text) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const rand = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 4294967296; };
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#2b2118";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++)
+    if (rand() > 0.52) ctx.fillRect(x * cell, y * cell, cell, cell);
+  // المربعات الثلاثة ديال زوايا QR
+  const corner = (cx, cy) => {
+    ctx.fillStyle = "#2b2118"; ctx.fillRect(cx * cell, cy * cell, 7 * cell, 7 * cell);
+    ctx.fillStyle = "#fff";    ctx.fillRect((cx + 1) * cell, (cy + 1) * cell, 5 * cell, 5 * cell);
+    ctx.fillStyle = "#2b2118"; ctx.fillRect((cx + 2) * cell, (cy + 2) * cell, 3 * cell, 3 * cell);
+  };
+  corner(0, 0); corner(n - 7, 0); corner(0, n - 7);
+}
+
+// ---------- العرض ----------
+function stampsHtml(customer) {
+  const need = state.settings.stampsNeeded;
+  const ready = customer.stamps >= need;
+  let html = "";
+  for (let i = 1; i <= need; i++) {
+    const filled = i <= customer.stamps;
+    html += `<span class="stamp${filled ? " filled" : ""}${ready && filled ? " reward-ready" : ""}">${filled ? "☕" : i}</span>`;
+  }
+  return html;
+}
+
+function statusText(customer) {
+  const need = state.settings.stampsNeeded;
+  if (customer.stamps >= need)
+    return `🎁 مبروك! كملتي ${need} طوابع. عندك مكافأة: ${state.settings.reward}. وري الكود للخدام باش تستعملها.`;
+  const left = need - customer.stamps;
+  return `عندك ${customer.stamps} من ${need} طوابع. باقي ليك ${left} ${left === 1 ? "شراء" : "مشتريات"} على المكافأة (${state.settings.reward}).`;
+}
+
+function renderHeader() {
+  $("#cafeName").textContent = state.settings.cafeName;
+  $("#offerLine").textContent =
+    `جمع ${state.settings.stampsNeeded} طوابع وخد مكافأتك: ${state.settings.reward}`;
+}
+
+function renderMyCard() {
+  const me = state.myCode ? findCustomer(state.myCode) : null;
+  $("#myCard").hidden = !me;
+  if (!me) return;
+  $("#myName").textContent = me.name;
+  $("#myCode").textContent = me.code;
+  drawFakeQr($("#qrCanvas"), me.code);
+  $("#myStamps").innerHTML = stampsHtml(me);
+  $("#myStatus").textContent = statusText(me);
+}
+
+let staffCustomer = null;
+function renderStaff() {
+  $("#staffResult").hidden = !staffCustomer;
+  if (!staffCustomer) return;
+  $("#staffName").textContent = `${staffCustomer.name} — ${staffCustomer.code}`;
+  $("#staffStamps").innerHTML = stampsHtml(staffCustomer);
+  $("#staffStatus").textContent = statusText(staffCustomer);
+  $("#redeemBtn").hidden = staffCustomer.stamps < state.settings.stampsNeeded;
+  $("#addStampBtn").hidden = staffCustomer.stamps >= state.settings.stampsNeeded;
+}
+
+function renderOwner() {
+  const cs = state.customers;
+  $("#statCustomers").textContent = cs.length;
+  $("#statStamps").textContent = cs.reduce((a, c) => a + c.totalStamps, 0);
+  $("#statRewards").textContent = cs.reduce((a, c) => a + c.rewardsUsed, 0);
+
+  const limit = state.settings.inactiveDays;
+  $("#inactiveHint").textContent =
+    `الزبناء اللي ما جاوش من ${limit} يوم ولا كثر. الرسالة كتصيفط غير للي وافقوا على الرسائل، وبيدك عبر واتساب.`;
+  const inactive = cs
+    .filter((c) => daysAgo(c.lastVisit) >= limit)
+    .sort((a, b) => a.lastVisit - b.lastVisit);
+
+  $("#inactiveList").innerHTML = inactive.length
+    ? inactive.map((c) => {
+        const msg = encodeURIComponent(
+          `سلام ${c.name.replace(" (تجريبي)", "")}، توحشناك في ${state.settings.cafeName} ☕ ` +
+          `عندك ${c.stamps} طوابع في بطاقة الوفاء ديالك. مرحبا بيك في أي وقت!`);
+        const wa = `https://wa.me/212${c.phone.slice(1)}?text=${msg}`;
+        return `<li><div class="row">
+          <span><strong>${esc(c.name)}</strong> — غاب ${daysAgo(c.lastVisit)} يوم، عندو ${c.stamps} طوابع
+          ${c.consent ? '<span class="badge">موافق على الرسائل</span>' : '<span class="badge no">ما وافقش على الرسائل</span>'}</span>
+          ${c.consent ? `<a class="wa" href="${wa}" target="_blank" rel="noopener">صيفط واتساب</a>` : ""}
+        </div></li>`;
+      }).join("")
+    : "<li>حتى زبون ما غاب هاد المدة. مزيان! 🎉</li>";
+
+  $("#logList").innerHTML = state.log.length
+    ? state.log.slice(0, 10).map((l) =>
+        `<li>${esc(l.text)} <span class="badge">${new Date(l.at).toLocaleString("ar-MA")}</span></li>`).join("")
+    : "<li>باقي ما كاينة حتى عملية.</li>";
+
+  $("#setCafe").value = state.settings.cafeName;
+  $("#setStamps").value = state.settings.stampsNeeded;
+  $("#setReward").value = state.settings.reward;
+  $("#setInactive").value = state.settings.inactiveDays;
+}
+
+function renderAll() { renderHeader(); renderMyCard(); renderStaff(); renderOwner(); }
+
+function setMsg(sel, text, kind) {
+  const el = $(sel);
+  el.textContent = text;
+  el.className = "msg" + (kind ? " " + kind : "");
+}
+
+// ---------- التبويبات ----------
+document.querySelectorAll(".tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === tab));
+    document.querySelectorAll(".panel").forEach((p) =>
+      p.classList.toggle("active", p.id === "tab-" + tab.dataset.tab));
+  });
+});
+
+// ---------- الزبون ----------
+$("#scanBtn").addEventListener("click", () => {
+  setMsg("#joinMsg", "📷 تسكانا QR ديال المقهى! دخل الاسم ورقم الهاتف باش تصايب بطاقتك.", "ok");
+  $("#joinName").focus();
+});
+
+$("#joinForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = $("#joinName").value.trim();
+  const phone = normalizePhone($("#joinPhone").value);
+  const consent = $("#joinConsent").checked;
+  if (!name) return setMsg("#joinMsg", "دخل الاسم ديالك.", "err");
+  if (!validPhone(phone)) return setMsg("#joinMsg", "رقم الهاتف ما صحيحش. مثال: 0612345678", "err");
+
+  let customer = state.customers.find((c) => c.phone === phone);
+  if (customer) {
+    customer.consent = consent || customer.consent;
+    setMsg("#joinMsg", `مرحبا بيك من جديد ${customer.name}! هادي بطاقتك.`, "ok");
+  } else {
+    customer = {
+      code: makeCode(), name, phone, consent,
+      stamps: 0, totalStamps: 0, rewardsUsed: 0,
+      createdAt: Date.now(), lastVisit: Date.now(),
+    };
+    state.customers.push(customer);
+    addLog(`زبون جديد: ${name} (${customer.code})`);
+    setMsg("#joinMsg", "تصايبات بطاقتك! وري الكود للخدام مع كل شراء.", "ok");
+  }
+  state.myCode = customer.code;
+  save(); renderAll();
+});
+
+// ---------- الخدام ----------
+$("#staffForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  staffCustomer = findCustomer($("#staffQuery").value);
+  setMsg("#staffMsg", staffCustomer ? "" : "ما لقينا حتى زبون بهاد الكود ولا الرقم.", staffCustomer ? "" : "err");
+  renderStaff();
+});
+
+$("#addStampBtn").addEventListener("click", () => {
+  if (!staffCustomer) return;
+  if (staffCustomer.stamps >= state.settings.stampsNeeded)
+    return setMsg("#staffMsg", "البطاقة عامرة — أكد المكافأة أولاً.", "err");
+  staffCustomer.stamps += 1;
+  staffCustomer.totalStamps += 1;
+  staffCustomer.lastVisit = Date.now();
+  addLog(`طابع جديد لـ${staffCustomer.name} (${staffCustomer.stamps}/${state.settings.stampsNeeded})`);
+  save(); renderAll();
+  setMsg("#staffMsg",
+    staffCustomer.stamps >= state.settings.stampsNeeded
+      ? `🎁 ${staffCustomer.name} كمل الطوابع! المكافأة واجدة.`
+      : `تزاد طابع لـ${staffCustomer.name}.`, "ok");
+});
+
+$("#redeemBtn").addEventListener("click", () => {
+  if (!staffCustomer) return;
+  if (staffCustomer.stamps < state.settings.stampsNeeded)
+    return setMsg("#staffMsg", "المكافأة باقي ما وجداتش.", "err");
+  // المكافأة كتستعمل مرة وحدة: الطوابع كيرجعو لصفر
+  staffCustomer.stamps = 0;
+  staffCustomer.rewardsUsed += 1;
+  staffCustomer.lastVisit = Date.now();
+  addLog(`مكافأة تستعملات: ${staffCustomer.name} (${state.settings.reward})`);
+  save(); renderAll();
+  setMsg("#staffMsg", `🎁 تأكدات المكافأة ديال ${staffCustomer.name}. بدات بطاقة جديدة من صفر.`, "ok");
+});
+
+// ---------- مول المقهى ----------
+$("#settingsForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const stamps = parseInt($("#setStamps").value, 10);
+  const inactive = parseInt($("#setInactive").value, 10);
+  if (!(stamps >= 2 && stamps <= 20)) return setMsg("#settingsMsg", "عدد الطوابع خاصو يكون بين 2 و20.", "err");
+  if (!(inactive >= 1 && inactive <= 365)) return setMsg("#settingsMsg", "أيام الغياب خاصها تكون بين 1 و365.", "err");
+  state.settings = {
+    cafeName: $("#setCafe").value.trim() || state.settings.cafeName,
+    stampsNeeded: stamps,
+    reward: $("#setReward").value.trim() || state.settings.reward,
+    inactiveDays: inactive,
+  };
+  save(); renderAll();
+  setMsg("#settingsMsg", "تحفظات الإعدادات.", "ok");
+});
+
+$("#resetBtn").addEventListener("click", () => {
+  if (!confirm("غادي تمسح كل البيانات وترجع التجريبية من الأول. متأكد؟")) return;
+  state = seedState();
+  staffCustomer = null;
+  save(); renderAll();
+  setMsg("#settingsMsg", "رجعات البيانات التجريبية.", "ok");
+});
+
+renderAll();
