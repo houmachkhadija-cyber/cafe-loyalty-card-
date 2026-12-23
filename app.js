@@ -4,7 +4,8 @@
 
 "use strict";
 
-const STORAGE_KEY = "cafe-loyalty-v2";
+const cafeId = (new URLSearchParams(location.search).get("cafe") || "default").toLowerCase().replace(/[^a-z0-9-]/g,"").slice(0,40) || "default";
+const STORAGE_KEY = "cafe-loyalty-v2:" + cafeId;
 const DAY = 24 * 60 * 60 * 1000;
 
 // ---------- الحالة ----------
@@ -35,7 +36,14 @@ function seedState() {
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) { const s = JSON.parse(raw); if (!s.settings.staffPin) s.settings.staffPin = "1234"; return s; }
+    if (raw) { const s = JSON.parse(raw);
+      if (!s || typeof s!=="object" || !s.settings || !Array.isArray(s.customers)) throw 0;
+      s.log = Array.isArray(s.log)?s.log:[];
+      s.settings.stampsNeeded = Math.min(20,Math.max(2,parseInt(s.settings.stampsNeeded)||5));
+      s.settings.inactiveDays = Math.min(365,Math.max(1,parseInt(s.settings.inactiveDays)||30));
+      if (!/^\d{4,8}$/.test(s.settings.staffPin||"")) s.settings.staffPin="1234";
+      s.customers=s.customers.filter(c=>c&&c.code&&c.phone).map(c=>({...c,stamps:Math.max(0,+c.stamps||0),totalStamps:Math.max(0,+c.totalStamps||0),rewardsUsed:Math.max(0,+c.rewardsUsed||0)}));
+      return s; }
   } catch (e) { /* إلا تخربات البيانات، نبداو من جديد */ }
   const s = seedState();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
@@ -90,10 +98,10 @@ function esc(s) {
 // إلا الصفحة مفتوحة من ملف محلي (file://)، QR كيحمل الكود بوحدو.
 function pageUrl() { return location.href.split(/[?#]/)[0]; }
 function cardLink(code) {
-  return location.protocol.startsWith("http") ? pageUrl() + "?card=" + encodeURIComponent(code) : code;
+  return location.protocol.startsWith("http") ? pageUrl() + "?cafe="+encodeURIComponent(cafeId)+"&card=" + encodeURIComponent(code) : code;
 }
 function joinLink() {
-  return location.protocol.startsWith("http") ? pageUrl() + "?join=1" : pageUrl();
+  return location.protocol.startsWith("http") ? pageUrl() + "?cafe="+encodeURIComponent(cafeId)+"&join=1" : pageUrl();
 }
 
 // ---------- العرض ----------
@@ -128,7 +136,7 @@ function renderMyCard() {
   if (!me) return;
   $("#myName").textContent = me.name;
   $("#myCode").textContent = me.code;
-  drawQr($("#qrCanvas"), cardLink(me.code));
+  try{drawQr($("#qrCanvas"), cardLink(me.code));}catch(e){}
   $("#myStamps").innerHTML = stampsHtml(me);
   $("#myStatus").textContent = statusText(me);
 }
@@ -215,12 +223,12 @@ $("#joinForm").addEventListener("submit", (e) => {
   const name = $("#joinName").value.trim();
   const phone = normalizePhone($("#joinPhone").value);
   const consent = $("#joinConsent").checked;
-  if (!name) return setMsg("#joinMsg", "دخل الاسم ديالك.", "err");
+  if (!name || name.length>60) return setMsg("#joinMsg", "دخل الاسم ديالك.", "err");
   if (!validPhone(phone)) return setMsg("#joinMsg", "رقم الهاتف ما صحيحش. مثال: 0612345678", "err");
 
   let customer = state.customers.find((c) => c.phone === phone);
   if (customer) {
-    customer.consent = consent || customer.consent;
+    customer.consent = consent; // unchecking revokes consent
     setMsg("#joinMsg", `مرحبا بيك من جديد ${customer.name}! هادي بطاقتك.`, "ok");
   } else {
     customer = {
@@ -264,12 +272,12 @@ $("#redeemBtn").addEventListener("click", () => {
   if (staffCustomer.stamps < state.settings.stampsNeeded)
     return setMsg("#staffMsg", "المكافأة باقي ما وجداتش.", "err");
   // المكافأة كتستعمل مرة وحدة: الطوابع كيرجعو لصفر
-  staffCustomer.stamps = 0;
+  staffCustomer.stamps -= state.settings.stampsNeeded;
   staffCustomer.rewardsUsed += 1;
   staffCustomer.lastVisit = Date.now();
   addLog(`مكافأة تستعملات: ${staffCustomer.name} (${state.settings.reward})`);
   save(); renderAll();
-  setMsg("#staffMsg", `🎁 تأكدات المكافأة ديال ${staffCustomer.name}. بدات بطاقة جديدة من صفر.`, "ok");
+  setMsg("#staffMsg", `🎁 تأكدات المكافأة ديال ${staffCustomer.name}. بقات الطوابع الزائدة في البطاقة.`, "ok");
 });
 
 // ---------- مول المقهى ----------
@@ -306,11 +314,14 @@ function renderPin() {
 }
 $("#pinForm").addEventListener("submit", (e) => {
   e.preventDefault();
+  if(Date.now()<(+sessionStorage.getItem("cafe-pin-lock")||0)) return setMsg("#pinMsg","تسنى دقيقة وعاود.","err");
   if ($("#pinInput").value.trim() === state.settings.staffPin) {
     staffUnlocked = true;
     sessionStorage.setItem("cafe-staff-unlocked", "1");
     setMsg("#pinMsg", "", "");
   } else {
+    const n=(+sessionStorage.getItem("cafe-pin-fails")||0)+1; sessionStorage.setItem("cafe-pin-fails",n);
+    if(n>=5){sessionStorage.setItem("cafe-pin-lock",Date.now()+60000);sessionStorage.setItem("cafe-pin-fails",0);}
     setMsg("#pinMsg", "الرمز غلط. عاود المحاولة.", "err");
   }
   $("#pinInput").value = "";
