@@ -51,6 +51,29 @@ function loadState() {
 }
 
 let state = loadState();
+let remoteCafe=null, remoteReady=false;
+const remoteMode=()=>window.CafeRemote&&CafeRemote.configured();
+function mapRemoteCustomer(c){return{id:c.id,code:c.code,name:c.name,phone:c.phone,consent:!!c.consent,stamps:c.stamps,totalStamps:c.total_stamps,rewardsUsed:c.rewards_used,createdAt:Date.parse(c.created_at),lastVisit:Date.parse(c.last_visit),lastStampDate:null};}
+function upsertRemoteCustomer(c){const m=mapRemoteCustomer(c);const i=state.customers.findIndex(x=>x.id===m.id||x.code===m.code);if(i>=0)state.customers[i]={...state.customers[i],...m};else state.customers.push(m);return state.customers.find(x=>x.id===m.id);}
+async function initRemote(){
+  const b=$("#modeBanner");
+  if(!remoteMode()){if(b)b.textContent="وضع تجريبي محلي: البيانات في هذا المتصفح فقط.";return;}
+  try{
+    remoteCafe=await CafeRemote.cafe(cafeId);
+    if(!remoteCafe)throw new Error("cafe row missing");
+    remoteReady=true;
+    state.settings={...state.settings,cafeName:remoteCafe.name,stampsNeeded:remoteCafe.stamps_needed,reward:remoteCafe.reward,inactiveDays:remoteCafe.inactive_days};
+    if(b)b.textContent="متصل بـSupabase: البيانات مشتركة بين الأجهزة.";
+    renderAll(); if(CafeRemote.user())await refreshOwner();
+  }catch(e){remoteReady=false;if(b)b.textContent="تعذر الاتصال بـSupabase ("+e.message+") — وضع تجريبي محلي مؤقت، لا تُحفظ البيانات الحقيقية هنا.";}
+}
+async function refreshOwner(){
+  if(!remoteReady||!CafeRemote.user())return;
+  const [cs,tx]=await Promise.all([CafeRemote.customers(remoteCafe.id),CafeRemote.transactions(remoteCafe.id)]);
+  state.customers=cs.map(mapRemoteCustomer);
+  state.log=tx.map(t=>({text:t.kind+" "+t.delta,at:Date.parse(t.created_at)}));
+  renderAll();
+}
 function save() { CafeData.save(STORAGE_KEY, state); }
 
 // ---------- أدوات صغيرة ----------
@@ -248,7 +271,13 @@ $("#scanBtn").addEventListener("click", () => {
   setMsg("#joinMsg", "✨ مرحبًا بك! لقد مسحتَ رمز اليوم بنجاح. أدخل اسمك ورقم هاتفك مرة واحدة فقط، واحصل على بطاقتك وطابعك الأول وتخفيض مميز لك وحدك.", "ok");
   $("#joinName").focus();
 });
-function handleDailyScan(customer){
+async function handleDailyScan(customer){
+  if(remoteReady&&customer.id){
+    try{const before=customer.stamps;const updated=upsertRemoteCustomer(await CafeRemote.claimStamp(customer.id));save();renderAll();
+      setMsg("#joinMsg",updated.stamps>before?`🎉 مرحبًا بك، ${updated.name}! أُضيف طابع اليوم إلى بطاقتك.`:(updated.stamps>=state.settings.stampsNeeded?`🎁 بطاقتك مكتملة ومكافأتك جاهزة.`:`مرحبًا بعودتك، ${updated.name}! حصلت على طابع اليوم من قبل.`),"ok");
+    }catch(e){setMsg("#joinMsg","تعذر إضافة الطابع: "+e.message,"err");}
+    return;
+  }
   const r=awardDailyStamp(customer,"مسح رمز اليوم");
   save(); renderAll();
   if(r==="awarded") setMsg("#joinMsg",`🎉 مرحبًا بك، ${customer.name}! أُضيف طابع اليوم إلى بطاقتك المحفوظة. تخفيض مميز لك وحدك يقترب.`,"ok");
@@ -257,7 +286,7 @@ function handleDailyScan(customer){
 }
 $("#switchCardBtn").addEventListener("click",()=>{switchingCard=true;renderMyCard();$("#joinName").focus();});
 
-$("#joinForm").addEventListener("submit", (e) => {
+$("#joinForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const name = $("#joinName").value.trim();
   const phone = normalizePhone($("#joinPhone").value);
@@ -265,6 +294,14 @@ $("#joinForm").addEventListener("submit", (e) => {
   if (!name || name.length>60) return setMsg("#joinMsg", "يرجى إدخال الاسم.", "err");
   if (!validPhone(phone)) return setMsg("#joinMsg", "رقم الهاتف غير صحيح. مثال: 0612345678", "err");
 
+  if(remoteReady){
+    try{const customer=upsertRemoteCustomer(await CafeRemote.join(cafeId,name,phone,consent));
+      state.myCode=customer.code;switchingCard=false;save();renderAll();
+      setMsg("#joinMsg",`🎉 مرحبًا بك، ${customer.name}! بطاقتك جاهزة ومحفوظة على هذا الهاتف.`,"ok");
+      if(pendingDailyScan){pendingDailyScan=false;await handleDailyScan(customer);}
+    }catch(err){setMsg("#joinMsg","تعذر إنشاء البطاقة: "+err.message,"err");}
+    return;
+  }
   let customer = state.customers.find((c) => c.phone === phone);
   if (customer) {
     customer.consent = consent; // unchecking revokes consent
@@ -293,8 +330,9 @@ $("#staffForm").addEventListener("submit", (e) => {
 });
 
 let busy=false;
-$("#addStampBtn").addEventListener("click", () => {
+$("#addStampBtn").addEventListener("click", async () => {
   if (!staffCustomer||busy) return; busy=true; setTimeout(()=>busy=false,800);
+  if(remoteReady&&staffCustomer.id){try{const before=staffCustomer.stamps;staffCustomer=upsertRemoteCustomer(await CafeRemote.addStamp(staffCustomer.id));save();renderAll();setMsg("#staffMsg",staffCustomer.stamps>before?"تمت إضافة الطابع.":"حصل العميل على طابع اليوم من قبل.",staffCustomer.stamps>before?"ok":"err");}catch(e){setMsg("#staffMsg","يلزم تسجيل دخول صاحب/موظف المقهى: "+e.message,"err");}return;}
   const award=awardDailyStamp(staffCustomer,"الموظف");
   if (award==="full") return setMsg("#staffMsg", "البطاقة مكتملة — يرجى تأكيد المكافأة أولًا.", "err");
   if (award==="already") return setMsg("#staffMsg", "لقد حصل هذا العميل على طابع اليوم من قبل. طابع واحد فقط في اليوم.", "err");
@@ -305,10 +343,11 @@ $("#addStampBtn").addEventListener("click", () => {
       : `تمت إضافة طابع إلى بطاقة ${staffCustomer.name}.`, "ok");
 });
 
-$("#redeemBtn").addEventListener("click", () => {
+$("#redeemBtn").addEventListener("click", async () => {
   if (!staffCustomer||busy) return; busy=true; setTimeout(()=>busy=false,800);
   if (staffCustomer.stamps < state.settings.stampsNeeded)
     return setMsg("#staffMsg", "المكافأة ليست جاهزة بعد.", "err");
+  if(remoteReady&&staffCustomer.id){try{staffCustomer=upsertRemoteCustomer(await CafeRemote.redeem(staffCustomer.id));save();renderAll();setMsg("#staffMsg","🎁 تم تأكيد المكافأة بنجاح.","ok");}catch(e){setMsg("#staffMsg","يلزم تسجيل دخول صاحب/موظف المقهى: "+e.message,"err");}return;}
   // المكافأة كتستعمل مرة وحدة: الطوابع كيرجعو لصفر
   staffCustomer.stamps -= state.settings.stampsNeeded;
   staffCustomer.rewardsUsed += 1;
@@ -319,7 +358,7 @@ $("#redeemBtn").addEventListener("click", () => {
 });
 
 // ---------- مول المقهى ----------
-$("#settingsForm").addEventListener("submit", (e) => {
+$("#settingsForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const stamps = parseInt($("#setStamps").value, 10);
   const inactive = parseInt($("#setInactive").value, 10);
@@ -333,10 +372,12 @@ $("#settingsForm").addEventListener("submit", (e) => {
     staffPin: /^\d{4,8}$/.test($("#setPin").value.trim()) ? $("#setPin").value.trim() : state.settings.staffPin,
   };
   save(); renderAll();
+  if(remoteReady){try{await CafeRemote.updateCafe(remoteCafe.id,{name:state.settings.cafeName,stamps_needed:state.settings.stampsNeeded,reward:state.settings.reward,inactive_days:state.settings.inactiveDays});}catch(err){return setMsg("#settingsMsg","حُفظ محليًا فقط؛ يلزم تسجيل دخول المالك لحفظ Supabase: "+err.message,"err");}}
   setMsg("#settingsMsg", "تم حفظ الإعدادات بنجاح.", "ok");
 });
 
 $("#resetBtn").addEventListener("click", () => {
+  if(remoteReady)return setMsg("#settingsMsg","لا يمكن حذف بيانات Supabase من هنا.","err");
   if (!confirm("سيتم حذف جميع البيانات واستعادة البيانات التجريبية. هل أنت متأكد؟")) return;
   state = seedState();
   staffCustomer = null;
@@ -415,5 +456,11 @@ $("#exportCsvBtn").addEventListener("click", () => {
   if (params.get("join")) setMsg("#joinMsg", "✨ مرحبًا بك! يسعدنا انضمامك. أدخل اسمك ورقم هاتفك مرة واحدة فقط لتحصل على بطاقتك وتخفيض مميز لك وحدك.", "ok");
 })();
 
+$("#ownerLoginForm").addEventListener("submit",async(e)=>{e.preventDefault();
+  try{const u=await CafeRemote.signIn($("#ownerEmail").value.trim(),$("#ownerPassword").value);$("#ownerLogoutBtn").hidden=false;setMsg("#ownerAuthMsg","تم تسجيل الدخول: "+u.email,"ok");await refreshOwner();}
+  catch(err){setMsg("#ownerAuthMsg","تعذر تسجيل الدخول: "+err.message,"err");}});
+$("#ownerLogoutBtn").addEventListener("click",()=>{CafeRemote.signOut();$("#ownerLogoutBtn").hidden=true;setMsg("#ownerAuthMsg","تم تسجيل الخروج.","ok");});
+if(remoteMode()&&CafeRemote.user())$("#ownerLogoutBtn").hidden=false;
 renderPin();
 renderAll();
+initRemote();

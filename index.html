@@ -12,6 +12,7 @@
     <p class="welcome">مرحبًا بك! ✨</p>
     <h1 id="cafeName">مقهى النور</h1>
     <p class="tagline">يسعدنا انضمامك إلينا. امسح رمز اليوم، واجمع طابعًا واحدًا كل يوم، واستمتع بتخفيض مميز لك وحدك.</p>
+    <p id="modeBanner" class="hint" role="status"></p>
     <p id="offerLine" class="offer-pill">اجمع 5 طوابع واحصل على مكافأتك</p>
     <ol class="steps"><li><span>1</span>امسح الرمز</li><li><span>2</span>أنشئ بطاقتك مرة واحدة</li><li><span>3</span>امسح كل يوم واحصل على مكافأتك</li></ol>
   </header>
@@ -95,6 +96,13 @@
     <section id="tab-owner" class="panel">
       <div class="card">
         <h2>لوحة صاحب المقهى</h2>
+        <form id="ownerLoginForm">
+          <label>بريد صاحب المقهى <input id="ownerEmail" type="email" autocomplete="username"></label>
+          <label>كلمة السر <input id="ownerPassword" type="password" autocomplete="current-password"></label>
+          <button type="submit" class="ghost">تسجيل الدخول إلى Supabase</button>
+          <button type="button" id="ownerLogoutBtn" class="ghost" hidden>تسجيل الخروج</button>
+          <p class="hint" id="ownerAuthMsg">في وضع Supabase، بيانات العملاء لا تظهر إلا بعد تسجيل دخول صاحب/موظف المقهى.</p>
+        </form>
         <div class="stats">
           <div><strong id="statCustomers">0</strong><span>عميل</span></div>
           <div><strong id="statStamps">0</strong><span>طابع مُنح</span></div>
@@ -142,7 +150,7 @@
   </main>
 
   <footer>
-    <p>نسخة تجريبية مجانية — تُحفظ البيانات في هذا المتصفح فقط. أما النسخة الحقيقية فتحتاج إلى قاعدة بيانات وحسابات للموظفين وصاحب المقهى.</p>
+    <p>وضع Supabase: البيانات مشتركة ومحمية بـRLS. عند تعذر الاتصال يظهر وضع تجريبي محلي بوضوح ولا يُخلط مع البيانات الحقيقية.</p>
   </footer>
 
   <script src="config.js"></script>
