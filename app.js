@@ -55,7 +55,7 @@ function loadState() {
   return s;
 }
 
-let state = loadState();
+let state = loadState(); if((window.CAFE_CONFIG||{}).mode==="supabase" && !state.myCode) state.customers=state.customers.filter(c=>!String(c.code).startsWith("CL-DEMO"));
 let remoteCafe=null, remoteReady=false;
 const remoteMode=()=>window.CafeRemote&&CafeRemote.configured();
 function mapRemoteCustomer(c){return{id:c.id,code:c.code,name:c.name,phone:c.phone,consent:!!c.consent,stamps:c.stamps,totalStamps:c.total_stamps,rewardsUsed:c.rewards_used,createdAt:Date.parse(c.created_at),lastVisit:Date.parse(c.last_visit),lastStampDate:null};}
@@ -169,7 +169,7 @@ function stampsHtml(customer) {
   let html = "";
   for (let i = 1; i <= need; i++) {
     const filled = i <= customer.stamps;
-    html += `<span class="stamp${filled ? " filled" : ""}${ready && filled ? " reward-ready" : ""}">${filled ? "☕" : i}</span>`;
+    html += `<span class="stamp${filled ? " filled" : ""}${ready && filled ? " reward-ready" : ""}">${filled ? bizMeta(state.settings.businessType).icon : i}</span>`;
   }
   return html;
 }
@@ -184,7 +184,7 @@ function statusText(customer) {
 
 function renderHeader() {
   $("#cafeName").textContent = state.settings.cafeName;
-  const bi=$("#bizIcon"); if(bi)bi.textContent=bizMeta(state.settings.businessType).icon;
+  document.querySelectorAll(".biz-icon").forEach(el=>el.textContent=bizMeta(state.settings.businessType).icon);
   document.title="بطاقة وفاء "+state.settings.cafeName;
   $("#offerLine").textContent =
     `اجمع ${state.settings.stampsNeeded} طوابع واحصل على مكافأتك: ${state.settings.reward}`;
@@ -250,12 +250,13 @@ function renderOwner() {
         `<li>${esc(l.text)} <span class="badge">${new Date(l.at).toLocaleString("ar-MA")}</span></li>`).join("")
     : "<li>لا توجد عمليات بعد.</li>";
 
-  $("#setCafe").value = state.settings.cafeName;
+  if(document.activeElement?.closest?.("#settingsForm")) { /* لا نمسح ما يكتبه المالك */ } else { $("#setCafe").value = state.settings.cafeName;
   const bt=$("#setBizType"); if(bt)bt.value=state.settings.businessType||"cafe";
   $("#setStamps").value = state.settings.stampsNeeded;
   $("#setReward").value = state.settings.reward;
   $("#setInactive").value = state.settings.inactiveDays;
   $("#setPin").value = state.settings.staffPin;
+  }
   $("#posterCafe").textContent = state.settings.cafeName;
   $("#posterOffer").textContent =
     `اجمع ${state.settings.stampsNeeded} طوابع واحصل على: ${state.settings.reward}`;

@@ -16,11 +16,13 @@ window.CafeRemote = (() => {
   try { session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch (e) {}
   const configured = () => cfg.mode === "supabase" && /^https:\/\//.test(base) && key.length > 10;
   function saveSession(s) { session = s; if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY); }
-  async function req(path, opts = {}) {
+  async function ensureFresh(){ if(!session?.refresh_token) return; const exp=session.expires_at?session.expires_at*1000:0; if(exp && exp-Date.now()>60000) return;
+    try{const r=await fetch(base+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{apikey:key,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:session.refresh_token})}); if(r.ok)saveSession(await r.json()); else saveSession(null);}catch(e){} }
+  async function req(path, opts = {}) { if(opts.auth) await ensureFresh();
     if (!configured()) throw new Error("Supabase غير مهيأ");
     const headers = { apikey: key, "Content-Type": "application/json", ...(opts.headers || {}) };
     headers.Authorization = "Bearer " + (opts.auth && session?.access_token ? session.access_token : key);
-    const res = await fetch(base + path, { method: opts.method || "GET", headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
+    const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),15000); let res; try{res=await fetch(base + path, { method: opts.method || "GET", headers, body: opts.body ? JSON.stringify(opts.body) : undefined, signal:ctrl.signal });}catch(e){throw new Error(e.name==="AbortError"?"انتهت مهلة الاتصال، تحقق من الإنترنت وحاول مجددًا":e.message);}finally{clearTimeout(timer);}
     const text = await res.text();
     let data = null; try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
     if (!res.ok) throw new Error((data && (data.message || data.msg || data.error_description)) || ("HTTP " + res.status));
@@ -48,7 +50,7 @@ window.CafeRemote = (() => {
       saveSession(s); return s.user;
     },
     signOut() { saveSession(null); },
-    customers: (cafeUuid) => req("/rest/v1/customers?select=*&cafe_id=eq." + cafeUuid + "&order=created_at.asc", { auth: true }),
+    customers: (cafeUuid) => req("/rest/v1/customers?select=*&cafe_id=eq." + cafeUuid + "&order=created_at.asc&limit=1000", { auth: true }),
     transactions: (cafeUuid) => req("/rest/v1/transactions?select=*&cafe_id=eq." + cafeUuid + "&order=created_at.desc&limit=30", { auth: true }),
     updateCafe: (cafeUuid, patch) => req("/rest/v1/cafes?id=eq." + cafeUuid, { method: "PATCH", body: patch, auth: true, headers: { Prefer: "return=representation" } }),
   };

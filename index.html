@@ -4,11 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>بطاقة الوفاء الرقمية</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261224">
+  <meta name="theme-color" content="#8a4b16">
+  <link rel="manifest" href="manifest.webmanifest">
 </head>
 <body>
   <header class="top">
-    <p class="eyebrow"><span id="bizIcon">🏪</span> بطاقة الوفاء الرقمية</p>
+    <p class="eyebrow"><span class="biz-icon">🏪</span> بطاقة الوفاء الرقمية</p>
     <p class="welcome">مرحبًا بك! ✨</p>
     <h1 id="cafeName">مقهى النور</h1>
     <p class="tagline">يسعدنا انضمامك إلينا. امسح رمز اليوم، واجمع طابعًا واحدًا كل يوم، واستمتع بتخفيض مميز لك وحدك.</p>
@@ -33,10 +35,10 @@
 
         <form id="joinForm">
           <label>الاسم
-            <input id="joinName" type="text" placeholder="مثال: ياسين" autocomplete="name" required>
+            <input id="joinName" type="text" maxlength="60" placeholder="مثال: ياسين" autocomplete="name" required>
           </label>
           <label>رقم الهاتف
-            <input id="joinPhone" type="tel" placeholder="06xxxxxxxx" autocomplete="tel" required>
+            <input id="joinPhone" type="tel" inputmode="tel" maxlength="16" placeholder="06xxxxxxxx" autocomplete="tel" required>
           </label>
           <label class="check">
             <input id="joinConsent" type="checkbox">
@@ -68,7 +70,7 @@
             <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" required>
           </label>
           <button type="submit">فتح واجهة الموظف</button>
-          <p class="hint">الرمز التجريبي الافتراضي هو 1234، ويمكن تغييره من إعدادات صاحب المحل. هذا قفل بسيط داخل المتصفح، وليس حماية حقيقية.</p>
+          <p class="hint">هذا قفل محلي بسيط للوضع التجريبي فقط؛ في وضع Supabase الحماية الحقيقية هي تسجيل دخول صاحب/موظف المحل.</p>
         </form>
         <p id="pinMsg" class="msg" role="status"></p>
         <div id="staffArea" hidden>
@@ -154,7 +156,7 @@
         <p class="hint">اعرض هذا الرمز على هاتفك أو جهازك اللوحي عند الصندوق. يتجدد تلقائيًا كل يوم، فصورة رمز اليوم لا تعمل غدًا. يمسحه العميل في ثوانٍ، بلا صف وبلا عمل إضافي للموظف.</p>
         <p class="hint" id="dailyDate"></p>
         <div id="posterPreview" class="poster">
-          <p class="eyebrow"><span id="bizIcon">🏪</span> بطاقة الوفاء الرقمية</p>
+          <p class="eyebrow"><span class="biz-icon">🏪</span> بطاقة الوفاء الرقمية</p>
           <p class="poster-cafe" id="posterCafe"></p>
           <canvas id="posterQr" width="260" height="260" aria-label="رمز الملصق"></canvas>
           <p class="poster-offer" id="posterOffer"></p>
@@ -179,9 +181,9 @@
     <p>وضع Supabase: البيانات مشتركة ومحمية بـRLS. عند تعذر الاتصال يظهر وضع تجريبي محلي بوضوح ولا يُخلط مع البيانات الحقيقية.</p>
   </footer>
 
-  <script src="config.js"></script>
-  <script src="data.js"></script>
-  <script src="qr.js"></script>
-  <script src="app.js"></script>
+  <script src="config.js?v=20261224"></script>
+  <script src="data.js?v=20261224"></script>
+  <script src="qr.js?v=20261224"></script>
+  <script src="app.js?v=20261224"></script>
 </body>
 </html>
