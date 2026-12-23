@@ -51,7 +51,7 @@ function loadState() {
 }
 
 let state = loadState();
-function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function save() { CafeData.save(STORAGE_KEY, state); }
 
 // ---------- أدوات صغيرة ----------
 const $ = (sel) => document.querySelector(sel);
@@ -252,8 +252,9 @@ $("#staffForm").addEventListener("submit", (e) => {
   renderStaff();
 });
 
+let busy=false;
 $("#addStampBtn").addEventListener("click", () => {
-  if (!staffCustomer) return;
+  if (!staffCustomer||busy) return; busy=true; setTimeout(()=>busy=false,800);
   if (staffCustomer.stamps >= state.settings.stampsNeeded)
     return setMsg("#staffMsg", "البطاقة عامرة — أكد المكافأة أولاً.", "err");
   staffCustomer.stamps += 1;
@@ -268,7 +269,7 @@ $("#addStampBtn").addEventListener("click", () => {
 });
 
 $("#redeemBtn").addEventListener("click", () => {
-  if (!staffCustomer) return;
+  if (!staffCustomer||busy) return; busy=true; setTimeout(()=>busy=false,800);
   if (staffCustomer.stamps < state.settings.stampsNeeded)
     return setMsg("#staffMsg", "المكافأة باقي ما وجداتش.", "err");
   // المكافأة كتستعمل مرة وحدة: الطوابع كيرجعو لصفر

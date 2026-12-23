@@ -1,0 +1,40 @@
+-- Café loyalty multi-tenant schema. Run in Supabase SQL editor.
+create extension if not exists pgcrypto;
+create table public.cafes(id uuid primary key default gen_random_uuid(),slug text unique not null,name text not null,stamps_needed int not null default 5 check(stamps_needed between 2 and 20),reward text not null,inactive_days int not null default 30,created_at timestamptz default now());
+create table public.memberships(cafe_id uuid references public.cafes on delete cascade,user_id uuid references auth.users on delete cascade,role text check(role in('owner','staff')),primary key(cafe_id,user_id));
+create table public.customers(id uuid primary key default gen_random_uuid(),cafe_id uuid not null references public.cafes on delete cascade,code text not null,name text not null,phone text not null,consent boolean not null default false,consent_at timestamptz,stamps int not null default 0 check(stamps>=0),total_stamps int not null default 0,rewards_used int not null default 0,created_at timestamptz default now(),last_visit timestamptz default now(),unique(cafe_id,phone),unique(cafe_id,code));
+-- Ledger: balance is cache, transactions are truth/audit.
+create table public.transactions(id uuid primary key default gen_random_uuid(),cafe_id uuid not null references public.cafes,customer_id uuid not null references public.customers,actor_id uuid references auth.users,kind text check(kind in('stamp','redeem','adjust')),delta int not null,idempotency_key text not null,created_at timestamptz default now(),unique(cafe_id,idempotency_key));
+alter table public.cafes enable row level security;
+alter table public.memberships enable row level security;
+alter table public.customers enable row level security;
+alter table public.transactions enable row level security;
+create or replace function public.is_member(cid uuid) returns boolean language sql stable security definer set search_path=public as $$ select exists(select 1 from memberships where cafe_id=cid and user_id=auth.uid()) $$;
+create policy cafe_read on public.cafes for select using(true); -- public join page needs name/offer only; no phones here
+create policy member_read_customers on public.customers for select using(public.is_member(cafe_id));
+create policy member_read_tx on public.transactions for select using(public.is_member(cafe_id));
+create policy own_membership on public.memberships for select using(user_id=auth.uid());
+-- No direct insert/update policies: writes only via RPC below.
+create or replace function public.join_cafe(p_slug text,p_name text,p_phone text,p_consent boolean) returns public.customers language plpgsql security definer set search_path=public as $$
+declare c public.cafes; cust public.customers; begin
+ select * into c from cafes where slug=p_slug; if not found then raise exception 'cafe not found'; end if;
+ insert into customers(cafe_id,code,name,phone,consent,consent_at) values(c.id,'CL-'||upper(substr(md5(random()::text),1,6)),left(p_name,60),p_phone,p_consent,case when p_consent then now() end)
+ on conflict(cafe_id,phone) do update set consent=excluded.consent,consent_at=case when excluded.consent then now() else null end returning * into cust; return cust; end $$;
+create or replace function public.add_stamp(p_customer uuid,p_key text) returns public.customers language plpgsql security definer set search_path=public as $$
+declare cust public.customers; cafe public.cafes; begin
+ select * into cust from customers where id=p_customer for update; if not found or not public.is_member(cust.cafe_id) then raise exception 'forbidden'; end if;
+ select * into cafe from cafes where id=cust.cafe_id;
+ if cust.stamps>=cafe.stamps_needed then raise exception 'card full'; end if;
+ insert into transactions(cafe_id,customer_id,actor_id,kind,delta,idempotency_key) values(cust.cafe_id,cust.id,auth.uid(),'stamp',1,p_key) on conflict do nothing;
+ if not found then return cust; end if;
+ update customers set stamps=stamps+1,total_stamps=total_stamps+1,last_visit=now() where id=cust.id returning * into cust; return cust; end $$;
+create or replace function public.redeem_reward(p_customer uuid,p_key text) returns public.customers language plpgsql security definer set search_path=public as $$
+declare cust public.customers; cafe public.cafes; begin
+ select * into cust from customers where id=p_customer for update; if not found or not public.is_member(cust.cafe_id) then raise exception 'forbidden'; end if;
+ select * into cafe from cafes where id=cust.cafe_id;
+ if cust.stamps<cafe.stamps_needed then raise exception 'not ready'; end if;
+ insert into transactions(cafe_id,customer_id,actor_id,kind,delta,idempotency_key) values(cust.cafe_id,cust.id,auth.uid(),'redeem',-cafe.stamps_needed,p_key) on conflict do nothing;
+ if not found then return cust; end if;
+ update customers set stamps=stamps-cafe.stamps_needed,rewards_used=rewards_used+1,last_visit=now() where id=cust.id returning * into cust; return cust; end $$;
+grant execute on function public.join_cafe(text,text,text,boolean) to anon,authenticated;
+grant execute on function public.add_stamp(uuid,text),public.redeem_reward(uuid,text) to authenticated;
