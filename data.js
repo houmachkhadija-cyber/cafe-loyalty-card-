@@ -31,9 +31,14 @@ window.CafeRemote = (() => {
     configured,
     user: () => session?.user || null,
     async cafe(slug) {
-      const rows = await req("/rest/v1/cafes?select=id,slug,name,stamps_needed,reward,inactive_days&slug=eq." + encodeURIComponent(slug) + "&limit=1");
-      return Array.isArray(rows) ? rows[0] || null : null;
+      const q = (cols) => req("/rest/v1/cafes?select=" + cols + "&slug=eq." + encodeURIComponent(slug) + "&limit=1");
+      try { const rows = await q("id,slug,name,business_type,stamps_needed,reward,inactive_days"); return Array.isArray(rows) ? rows[0] || null : null; }
+      catch (e) { const rows = await q("id,slug,name,stamps_needed,reward,inactive_days"); return Array.isArray(rows) ? rows[0] || null : null; }
     },
+    // Owner sees ONLY own businesses: RLS own_membership + member cafe read.
+    myBusinesses: () => req("/rest/v1/memberships?select=role,cafes(id,slug,name,business_type,stamps_needed,reward)", { auth: true }),
+    adminCreateBusiness: (b) => rpc("admin_create_business", { p_slug: b.slug, p_name: b.name, p_business_type: b.businessType, p_owner_email: b.ownerEmail, p_stamps_needed: b.stampsNeeded, p_reward: b.reward }, true),
+    claimInvitation: (slug) => rpc("claim_business_invitation", { p_slug: slug }, true),
     join: (slug, name, phone, consent) => rpc("join_cafe", { p_slug: slug, p_name: name, p_phone: phone, p_consent: !!consent }),
     claimStamp: (customerId) => rpc("claim_daily_stamp", { p_customer: customerId, p_key: CafeData.idempotencyKey() }),
     addStamp: (customerId) => rpc("add_stamp", { p_customer: customerId, p_key: CafeData.idempotencyKey() }, true),

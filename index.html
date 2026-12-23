@@ -8,7 +8,7 @@
 </head>
 <body>
   <header class="top">
-    <p class="eyebrow">☕ بطاقة الوفاء الرقمية</p>
+    <p class="eyebrow"><span id="bizIcon">🏪</span> بطاقة الوفاء الرقمية</p>
     <p class="welcome">مرحبًا بك! ✨</p>
     <h1 id="cafeName">مقهى النور</h1>
     <p class="tagline">يسعدنا انضمامك إلينا. امسح رمز اليوم، واجمع طابعًا واحدًا كل يوم، واستمتع بتخفيض مميز لك وحدك.</p>
@@ -20,7 +20,7 @@
   <nav class="tabs" role="tablist">
     <button type="button" class="tab active" data-tab="customer">بطاقتي</button>
     <button type="button" class="tab" data-tab="staff">الموظف</button>
-    <button type="button" class="tab" data-tab="owner">صاحب المقهى</button>
+    <button type="button" class="tab" data-tab="owner">صاحب المحل</button>
   </nav>
 
   <main>
@@ -40,7 +40,7 @@
           </label>
           <label class="check">
             <input id="joinConsent" type="checkbox">
-            أوافق على تلقّي رسائل المقهى وعروضه المميزة (اختياري)
+            أوافق على تلقّي رسائل المحل وعروضه المميزة (اختياري)
           </label>
           <button type="submit">أنشئ بطاقتي الآن ✨</button>
         </form>
@@ -68,7 +68,7 @@
             <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" required>
           </label>
           <button type="submit">فتح واجهة الموظف</button>
-          <p class="hint">الرمز التجريبي الافتراضي هو 1234، ويمكن تغييره من إعدادات صاحب المقهى. هذا قفل بسيط داخل المتصفح، وليس حماية حقيقية.</p>
+          <p class="hint">الرمز التجريبي الافتراضي هو 1234، ويمكن تغييره من إعدادات صاحب المحل. هذا قفل بسيط داخل المتصفح، وليس حماية حقيقية.</p>
         </form>
         <p id="pinMsg" class="msg" role="status"></p>
         <div id="staffArea" hidden>
@@ -92,17 +92,38 @@
       </div>
     </section>
 
-    <!-- صاحب المقهى -->
+    <!-- صاحب المحل -->
     <section id="tab-owner" class="panel">
       <div class="card">
-        <h2>لوحة صاحب المقهى</h2>
+        <h2>لوحة صاحب المحل</h2>
         <form id="ownerLoginForm">
-          <label>بريد صاحب المقهى <input id="ownerEmail" type="email" autocomplete="username"></label>
+          <label>بريد صاحب المحل <input id="ownerEmail" type="email" autocomplete="username"></label>
           <label>كلمة السر <input id="ownerPassword" type="password" autocomplete="current-password"></label>
           <button type="submit" class="ghost">تسجيل الدخول إلى Supabase</button>
           <button type="button" id="ownerLogoutBtn" class="ghost" hidden>تسجيل الخروج</button>
-          <p class="hint" id="ownerAuthMsg">في وضع Supabase، بيانات العملاء لا تظهر إلا بعد تسجيل دخول صاحب/موظف المقهى.</p>
+          <p class="hint" id="ownerAuthMsg">في وضع Supabase، بيانات العملاء لا تظهر إلا بعد تسجيل دخول صاحب/موظف المحل.</p>
         </form>
+        <h3>محلاتي</h3>
+        <p class="hint">بعد تسجيل الدخول تظهر هنا المحلات المرتبطة بحسابك فقط، ولا ترى بيانات أي محل آخر.</p>
+        <ul id="myBusinesses" class="list"><li>سجّل الدخول لعرض محلاتك.</li></ul>
+        <button type="button" id="claimInviteBtn" class="ghost">قبول دعوة صاحب محل لهذا المحل</button>
+        <p id="claimMsg" class="msg" role="status"></p>
+        <h3>إنشاء محل جديد (للمشرفة فقط)</h3>
+        <p class="hint">خديجة تنشئ المحل وتدعو صاحبه ببريده. صاحب المحل ينشئ كلمة سره بنفسه من رابط الدعوة/التسجيل، ثم يسجّل الدخول ويقبل الدعوة. لا تُرسَل كلمات السر أبدًا في المحادثة.</p>
+        <form id="adminCreateForm">
+          <label>اسم المحل <input id="newBizName" type="text" required maxlength="80" placeholder="مثال: ملابس الأندلس"></label>
+          <label>المعرّف في الرابط (slug) <input id="newBizSlug" type="text" required dir="ltr" pattern="[a-z0-9-]{2,40}" placeholder="andalus-clothes"></label>
+          <label>نوع النشاط <select id="newBizType">
+            <option value="cafe">☕ مقهى</option><option value="clothing">👕 محل ملابس</option>
+            <option value="restaurant">🍽️ مطعم</option><option value="salon">💇 صالون تجميل</option>
+            <option value="grocery">🛒 بقالة / سوبر ماركت</option><option value="bakery">🥐 مخبزة وحلويات</option>
+            <option value="other">🏪 نشاط آخر</option></select></label>
+          <label>بريد صاحب المحل <input id="newBizOwnerEmail" type="email" required dir="ltr" placeholder="owner@example.com"></label>
+          <label>عدد الطوابع <input id="newBizStamps" type="number" min="2" max="20" value="5" required></label>
+          <label>المكافأة <input id="newBizReward" type="text" required maxlength="120" placeholder="خصم 20% على مشترياتك القادمة"></label>
+          <button type="submit">إنشاء المحل ودعوة صاحبه</button>
+        </form>
+        <p id="adminCreateMsg" class="msg" role="status"></p>
         <div class="stats">
           <div><strong id="statCustomers">0</strong><span>عميل</span></div>
           <div><strong id="statStamps">0</strong><span>طابع مُنح</span></div>
@@ -113,9 +134,14 @@
         <p class="hint" id="inactiveHint"></p>
         <ul id="inactiveList" class="list"></ul>
 
-        <h3>إعدادات المقهى</h3>
+        <h3>إعدادات المحل</h3>
         <form id="settingsForm">
-          <label>اسم المقهى <input id="setCafe" type="text" required></label>
+          <label>اسم المحل <input id="setCafe" type="text" required></label>
+          <label>نوع النشاط <select id="setBizType">
+            <option value="cafe">☕ مقهى</option><option value="clothing">👕 محل ملابس</option>
+            <option value="restaurant">🍽️ مطعم</option><option value="salon">💇 صالون تجميل</option>
+            <option value="grocery">🛒 بقالة / سوبر ماركت</option><option value="bakery">🥐 مخبزة وحلويات</option>
+            <option value="other">🏪 نشاط آخر</option></select></label>
           <label>عدد الطوابع اللازمة للمكافأة <input id="setStamps" type="number" min="2" max="20" required></label>
           <label>المكافأة <input id="setReward" type="text" required></label>
           <label>مدة الغياب (بالأيام) <input id="setInactive" type="number" min="1" max="365" required></label>
@@ -124,11 +150,11 @@
         </form>
         <p id="settingsMsg" class="msg" role="status"></p>
 
-        <h3>رمز اليوم على هاتف صاحب المقهى</h3>
+        <h3>رمز اليوم على هاتف صاحب المحل</h3>
         <p class="hint">اعرض هذا الرمز على هاتفك أو جهازك اللوحي عند الصندوق. يتجدد تلقائيًا كل يوم، فصورة رمز اليوم لا تعمل غدًا. يمسحه العميل في ثوانٍ، بلا صف وبلا عمل إضافي للموظف.</p>
         <p class="hint" id="dailyDate"></p>
         <div id="posterPreview" class="poster">
-          <p class="eyebrow">☕ بطاقة الوفاء الرقمية</p>
+          <p class="eyebrow"><span id="bizIcon">🏪</span> بطاقة الوفاء الرقمية</p>
           <p class="poster-cafe" id="posterCafe"></p>
           <canvas id="posterQr" width="260" height="260" aria-label="رمز الملصق"></canvas>
           <p class="poster-offer" id="posterOffer"></p>

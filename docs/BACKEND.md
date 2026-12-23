@@ -16,3 +16,9 @@ config.js mode=supabase + public publishable key. data.js CafeRemote: cafe read,
 Live test: join_cafe exists (cafe not found), Auth health/login shape OK. BLOCKER: applied schema lacks table GRANTs, cafe row, claim_daily_stamp -> cafes read 401 permission denied, claim RPC 404. Khadija must run ONLY appended wiring block at end of schema.sql in SQL Editor.
 Owner creation: Supabase Auth > Users > Add user (email+password, auto-confirm), then SQL: insert into memberships select id,(select id from auth.users where email='OWNER_EMAIL'),'owner' from cafes where slug='default'; Then login in owner panel. Staff same with role staff.
 Interim security: claim_daily_stamp trusts unguessable customer UUID + DB one/day; daily HMAC Edge Function still required before real café.
+
+## Any business (generalized 23 Dec 2026)
+`cafes` table = business (kept for compatibility). Types: cafe, clothing, restaurant, salon, grocery, bakery, other; each with icon/default reward in UI. Slug `?cafe=slug` = business link/QR namespace.
+Roles: platform admin (Khadija, `platform_admins`) creates business + owner invitation via `admin_create_business` RPC; owner/staff via `memberships`; customers no account.
+Owner invitation flow: 1) Admin signs in, Owner tab -> create business (name, slug, type, owner email, stamps, reward). 2) Invite owner in Supabase Auth (Dashboard invite) OR owner signs up himself — he creates his own password, never sent in chat. 3) Owner opens `?cafe=slug`, signs in with invited email, clicks claim invitation (`claim_business_invitation`, confirmed-email match, 14-day expiry). 4) Owner panel lists ONLY his businesses (RLS own membership); customers/transactions RLS member-only, so no other business data.
+One-time setup: run `supabase/generalize-business.sql` (idempotent) in SQL Editor, then bootstrap admin row with Khadija Auth email (comment at file end).

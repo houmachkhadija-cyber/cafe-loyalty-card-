@@ -7,15 +7,19 @@
 const cafeId = (new URLSearchParams(location.search).get("cafe") || "default").toLowerCase().replace(/[^a-z0-9-]/g,"").slice(0,40) || "default";
 const STORAGE_KEY = "cafe-loyalty-v2:" + cafeId;
 const DAY = 24 * 60 * 60 * 1000;
+const BIZ_TYPES={cafe:{icon:"☕",label:"مقهى",reward:"خصم 50% على مشروبك القادم"},clothing:{icon:"👕",label:"محل ملابس",reward:"خصم 20% على مشترياتك القادمة"},restaurant:{icon:"🍽️",label:"مطعم",reward:"طبق مجاني في زيارتك القادمة"},salon:{icon:"💇",label:"صالون تجميل",reward:"خدمة مجانية في زيارتك القادمة"},grocery:{icon:"🛒",label:"بقالة",reward:"خصم مميز على مشترياتك القادمة"},bakery:{icon:"🥐",label:"مخبزة وحلويات",reward:"قطعة مجانية في زيارتك القادمة"},other:{icon:"🏪",label:"محل",reward:"تخفيض مميز لك وحدك"}};
+const bizMeta=(t)=>BIZ_TYPES[t]||BIZ_TYPES.other;
+function localRegistry(){try{return JSON.parse(localStorage.getItem("loyalty-businesses")||"{}")}catch(e){return{}}}
 
 // ---------- الحالة ----------
 function seedState() {
   const now = Date.now();
   return {
     settings: {
-      cafeName: "مقهى النور",
-      stampsNeeded: 5,
-      reward: "خصم 50% على مشروبك القادم",
+      cafeName: (localRegistry()[cafeId]||{}).name || "مقهى النور",
+      businessType: (localRegistry()[cafeId]||{}).businessType || "cafe",
+      stampsNeeded: (localRegistry()[cafeId]||{}).stampsNeeded || 5,
+      reward: (localRegistry()[cafeId]||{}).reward || "خصم 50% على مشروبك القادم",
       inactiveDays: 30,
       staffPin: "1234", // رمز تجريبي — بدلو من الإعدادات
     },
@@ -39,6 +43,7 @@ function loadState() {
     if (raw) { const s = JSON.parse(raw);
       if (!s || typeof s!=="object" || !s.settings || !Array.isArray(s.customers)) throw 0;
       s.log = Array.isArray(s.log)?s.log:[];
+      if(!BIZ_TYPES[s.settings.businessType])s.settings.businessType="cafe";
       s.settings.stampsNeeded = Math.min(20,Math.max(2,parseInt(s.settings.stampsNeeded)||5));
       s.settings.inactiveDays = Math.min(365,Math.max(1,parseInt(s.settings.inactiveDays)||30));
       if (!/^\d{4,8}$/.test(s.settings.staffPin||"")) s.settings.staffPin="1234";
@@ -62,13 +67,23 @@ async function initRemote(){
     remoteCafe=await CafeRemote.cafe(cafeId);
     if(!remoteCafe)throw new Error("cafe row missing");
     remoteReady=true;
-    state.settings={...state.settings,cafeName:remoteCafe.name,stampsNeeded:remoteCafe.stamps_needed,reward:remoteCafe.reward,inactiveDays:remoteCafe.inactive_days};
+    state.settings={...state.settings,cafeName:remoteCafe.name,businessType:remoteCafe.business_type||state.settings.businessType||"cafe",stampsNeeded:remoteCafe.stamps_needed,reward:remoteCafe.reward,inactiveDays:remoteCafe.inactive_days};
     if(b)b.textContent="متصل بـSupabase: البيانات مشتركة بين الأجهزة.";
     renderAll(); if(CafeRemote.user())await refreshOwner();
   }catch(e){remoteReady=false;if(b)b.textContent="تعذر الاتصال بـSupabase ("+e.message+") — وضع تجريبي محلي مؤقت، لا تُحفظ البيانات الحقيقية هنا.";}
 }
+async function refreshMyBusinesses(){
+  const ul=$("#myBusinesses"); if(!ul)return;
+  if(!remoteReady||!CafeRemote.user()){ul.innerHTML="<li>سجّل الدخول لعرض محلاتك.</li>";return;}
+  try{const rows=await CafeRemote.myBusinesses();
+    ul.innerHTML=rows.length?rows.map(r=>{const c=r.cafes||{};const cur=c.slug===cafeId;
+      return `<li><div class="row"><span>${bizMeta(c.business_type).icon} <strong>${esc(c.name||c.slug)}</strong> (${esc(bizMeta(c.business_type).label)} — ${r.role==="owner"?"صاحب المحل":"موظف"})${cur?' <span class="badge">المحل الحالي</span>':""}</span>${cur?"":`<a class="wa" href="?cafe=${encodeURIComponent(c.slug)}">فتح لوحته</a>`}</div></li>`;}).join("")
+      :"<li>لا يوجد محل مرتبط بحسابك بعد. إذا وصلتك دعوة، افتح رابط محلك واضغط «قبول دعوة صاحب محل».</li>";
+  }catch(e){ul.innerHTML="<li>تعذر تحميل محلاتك: "+esc(e.message)+"</li>";}
+}
 async function refreshOwner(){
   if(!remoteReady||!CafeRemote.user())return;
+  await refreshMyBusinesses();
   const [cs,tx]=await Promise.all([CafeRemote.customers(remoteCafe.id),CafeRemote.transactions(remoteCafe.id)]);
   state.customers=cs.map(mapRemoteCustomer);
   state.log=tx.map(t=>({text:t.kind+" "+t.delta,at:Date.parse(t.created_at)}));
@@ -169,6 +184,8 @@ function statusText(customer) {
 
 function renderHeader() {
   $("#cafeName").textContent = state.settings.cafeName;
+  const bi=$("#bizIcon"); if(bi)bi.textContent=bizMeta(state.settings.businessType).icon;
+  document.title="بطاقة وفاء "+state.settings.cafeName;
   $("#offerLine").textContent =
     `اجمع ${state.settings.stampsNeeded} طوابع واحصل على مكافأتك: ${state.settings.reward}`;
 }
@@ -234,6 +251,7 @@ function renderOwner() {
     : "<li>لا توجد عمليات بعد.</li>";
 
   $("#setCafe").value = state.settings.cafeName;
+  const bt=$("#setBizType"); if(bt)bt.value=state.settings.businessType||"cafe";
   $("#setStamps").value = state.settings.stampsNeeded;
   $("#setReward").value = state.settings.reward;
   $("#setInactive").value = state.settings.inactiveDays;
@@ -366,13 +384,14 @@ $("#settingsForm").addEventListener("submit", async (e) => {
   if (!(inactive >= 1 && inactive <= 365)) return setMsg("#settingsMsg", "يجب أن تكون أيام الغياب بين 1 و365.", "err");
   state.settings = {
     cafeName: $("#setCafe").value.trim() || state.settings.cafeName,
+    businessType: $("#setBizType") ? $("#setBizType").value : (state.settings.businessType||"cafe"),
     stampsNeeded: stamps,
     reward: $("#setReward").value.trim() || state.settings.reward,
     inactiveDays: inactive,
     staffPin: /^\d{4,8}$/.test($("#setPin").value.trim()) ? $("#setPin").value.trim() : state.settings.staffPin,
   };
   save(); renderAll();
-  if(remoteReady){try{await CafeRemote.updateCafe(remoteCafe.id,{name:state.settings.cafeName,stamps_needed:state.settings.stampsNeeded,reward:state.settings.reward,inactive_days:state.settings.inactiveDays});}catch(err){return setMsg("#settingsMsg","حُفظ محليًا فقط؛ يلزم تسجيل دخول المالك لحفظ Supabase: "+err.message,"err");}}
+  if(remoteReady){try{try{await CafeRemote.updateCafe(remoteCafe.id,{name:state.settings.cafeName,business_type:state.settings.businessType,stamps_needed:state.settings.stampsNeeded,reward:state.settings.reward,inactive_days:state.settings.inactiveDays});}catch(e1){await CafeRemote.updateCafe(remoteCafe.id,{name:state.settings.cafeName,stamps_needed:state.settings.stampsNeeded,reward:state.settings.reward,inactive_days:state.settings.inactiveDays});}}catch(err){return setMsg("#settingsMsg","حُفظ محليًا فقط؛ يلزم تسجيل دخول المالك لحفظ Supabase: "+err.message,"err");}}
   setMsg("#settingsMsg", "تم حفظ الإعدادات بنجاح.", "ok");
 });
 
@@ -430,7 +449,7 @@ $("#exportCsvBtn").addEventListener("click", () => {
   const blob = new Blob([customersCsv()], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "cafe-customers.csv";
+  a.download = cafeId+"-customers.csv";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
@@ -456,10 +475,27 @@ $("#exportCsvBtn").addEventListener("click", () => {
   if (params.get("join")) setMsg("#joinMsg", "✨ مرحبًا بك! يسعدنا انضمامك. أدخل اسمك ورقم هاتفك مرة واحدة فقط لتحصل على بطاقتك وتخفيض مميز لك وحدك.", "ok");
 })();
 
+$("#claimInviteBtn")?.addEventListener("click",async()=>{
+  if(!remoteReady)return setMsg("#claimMsg","قبول الدعوة يعمل في وضع Supabase فقط.","err");
+  if(!CafeRemote.user())return setMsg("#claimMsg","سجّل الدخول أولًا بالبريد الذي وصلته الدعوة.","err");
+  try{await CafeRemote.claimInvitation(cafeId);setMsg("#claimMsg","🎉 تم قبول الدعوة. هذا المحل أصبح مرتبطًا بحسابك.","ok");await refreshOwner();}
+  catch(e){setMsg("#claimMsg","تعذر قبول الدعوة: "+e.message,"err");}});
+$("#adminCreateForm")?.addEventListener("submit",async(e)=>{e.preventDefault();
+  const b={name:$("#newBizName").value.trim(),slug:$("#newBizSlug").value.trim().toLowerCase(),businessType:$("#newBizType").value,ownerEmail:$("#newBizOwnerEmail").value.trim().toLowerCase(),stampsNeeded:parseInt($("#newBizStamps").value,10),reward:$("#newBizReward").value.trim()};
+  if(!/^[a-z0-9-]{2,40}$/.test(b.slug))return setMsg("#adminCreateMsg","المعرّف slug يجب أن يكون حروفًا إنجليزية صغيرة وأرقامًا وشرطات.","err");
+  const link=pageUrl()+"?cafe="+encodeURIComponent(b.slug);
+  if(remoteReady){
+    if(!CafeRemote.user())return setMsg("#adminCreateMsg","سجّلي الدخول أولًا بحساب المشرفة.","err");
+    try{await CafeRemote.adminCreateBusiness(b);
+      setMsg("#adminCreateMsg",`✅ تم إنشاء «${b.name}» ودعوة ${b.ownerEmail}. أرسلي له رابط المحل ${link} وادعيه من Supabase Auth لإنشاء كلمة سره، ثم يسجّل الدخول ويضغط قبول الدعوة.`,"ok");}
+    catch(err){setMsg("#adminCreateMsg","تعذر الإنشاء (يلزم حساب مشرفة وتشغيل SQL التعميم): "+err.message,"err");}
+    return;}
+  const reg=localRegistry();reg[b.slug]={...b,ownerEmail:b.ownerEmail,invitedAt:Date.now()};localStorage.setItem("loyalty-businesses",JSON.stringify(reg));
+  setMsg("#adminCreateMsg",`✅ (تجريبي محلي) تم إنشاء «${b.name}». رابط المحل: ${link} — الدعوة الحقيقية بالبريد تعمل في وضع Supabase.`,"ok");});
 $("#ownerLoginForm").addEventListener("submit",async(e)=>{e.preventDefault();
   try{const u=await CafeRemote.signIn($("#ownerEmail").value.trim(),$("#ownerPassword").value);$("#ownerLogoutBtn").hidden=false;setMsg("#ownerAuthMsg","تم تسجيل الدخول: "+u.email,"ok");await refreshOwner();}
   catch(err){setMsg("#ownerAuthMsg","تعذر تسجيل الدخول: "+err.message,"err");}});
-$("#ownerLogoutBtn").addEventListener("click",()=>{CafeRemote.signOut();$("#ownerLogoutBtn").hidden=true;setMsg("#ownerAuthMsg","تم تسجيل الخروج.","ok");});
+$("#ownerLogoutBtn").addEventListener("click",()=>{CafeRemote.signOut();refreshMyBusinesses();$("#ownerLogoutBtn").hidden=true;setMsg("#ownerAuthMsg","تم تسجيل الخروج.","ok");});
 if(remoteMode()&&CafeRemote.user())$("#ownerLogoutBtn").hidden=false;
 renderPin();
 renderAll();
