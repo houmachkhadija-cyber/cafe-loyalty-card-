@@ -82,6 +82,7 @@ async function refreshMyBusinesses(){
   }catch(e){ul.innerHTML="<li>تعذر تحميل محلاتك: "+esc(e.message)+"</li>";}
 }
 async function refreshOwner(){
+  if(typeof pageRole!=="undefined" && pageRole!=="owner" && pageRole!=="staff")return;
   if(!remoteReady||!CafeRemote.user())return;
   await refreshMyBusinesses();
   const [cs,tx]=await Promise.all([CafeRemote.customers(remoteCafe.id),CafeRemote.transactions(remoteCafe.id)]);
@@ -183,14 +184,15 @@ function statusText(customer) {
 }
 
 function renderHeader() {
-  $("#cafeName").textContent = state.settings.cafeName;
+  if(typeof pageRole==="undefined"||pageRole==="customer"||pageRole==="owner")$("#cafeName").textContent = state.settings.cafeName;
   document.querySelectorAll(".biz-icon").forEach(el=>el.textContent=bizMeta(state.settings.businessType).icon);
-  document.title="بطاقة وفاء "+state.settings.cafeName;
-  $("#offerLine").textContent =
+  if(typeof pageRole==="undefined"||pageRole==="customer")document.title="بطاقة وفاء "+state.settings.cafeName;
+  const offer=$("#offerLine"); if(offer) offer.textContent =
     `اجمع ${state.settings.stampsNeeded} طوابع واحصل على مكافأتك: ${state.settings.reward}`;
 }
 
 function renderMyCard() {
+  if(!$("#joinForm")) return;
   const me = state.myCode ? findCustomer(state.myCode) : null;
   $("#joinForm").hidden = !!me && !switchingCard;
   $("#scanBtn").hidden = !!me;
@@ -209,6 +211,7 @@ function renderMyCard() {
 let staffCustomer = null;
 let switchingCard=false;
 function renderStaff() {
+  if(!$("#staffResult")) return;
   $("#staffResult").hidden = !staffCustomer;
   if (!staffCustomer) return;
   $("#staffName").textContent = `${staffCustomer.name} — ${staffCustomer.code}`;
@@ -219,6 +222,7 @@ function renderStaff() {
 }
 
 function renderOwner() {
+  if(!$("#statCustomers")) return;
   const cs = state.customers;
   $("#statCustomers").textContent = cs.length;
   $("#statStamps").textContent = cs.reduce((a, c) => a + c.totalStamps, 0);
@@ -268,7 +272,7 @@ function renderOwner() {
 function renderAll() { renderHeader(); renderMyCard(); renderStaff(); renderOwner(); }
 
 function setMsg(sel, text, kind) {
-  const el = $(sel);
+  const el = $(sel); if(!el) return;
   el.textContent = text;
   el.className = "msg" + (kind ? " " + kind : "");
 }
@@ -276,39 +280,20 @@ function setMsg(sel, text, kind) {
 // ---------- صفحات منفصلة حسب الدور ----------
 const pageRole = location.pathname.includes('admin.html')?'admin':location.pathname.includes('owner.html')?'owner':location.pathname.includes('staff.html')?'staff':'customer';
 (function applyRolePage(){
-  const panel = pageRole==='admin'||pageRole==='owner' ? 'owner' : pageRole;
-  document.querySelector('.tabs').hidden=true;
-  document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id==='tab-'+panel));
+  // Each HTML file contains ONLY its own panel (no tabs, no other panels in markup),
+  // so the correct page shows even if this script fails to load.
   const titles={admin:'لوحة المشرفة — إنشاء المحلات',owner:'لوحة صاحب المحل',staff:'لوحة الموظف',customer:'بطاقة وفائك'};
   document.title=titles[pageRole];
-  if(pageRole==='admin'){
-    // Khadija only: login + create business; hide owner business data controls
-    ['.stats','#settingsForm','#posterPreview','#displayLink','#exportCsvBtn','#logList','#resetBtn','#claimInviteBtn'].forEach(sel=>{const e=document.querySelector(sel);if(e)e.hidden=true;});
-    document.querySelectorAll('#tab-owner h3').forEach(h=>{if(!h.textContent.includes('إنشاء محل'))h.hidden=true;});
-    const ul=document.querySelector('#inactiveList'); if(ul)ul.hidden=true;
-  }
   if(pageRole==='owner'){
-    const f=document.querySelector('#adminCreateForm'); if(f)f.hidden=true;
-    document.querySelectorAll('#tab-owner h3').forEach(h=>{if(h.textContent.includes('إنشاء محل'))h.hidden=true;});
-    const m=document.querySelector('#adminCreateMsg'); if(m)m.hidden=true;
-    // staff link for this business only
+    const card=document.querySelector('#tab-owner .card'); if(!card) return;
     const a=document.createElement('a');a.className='poster-link';a.href='staff.html?cafe='+encodeURIComponent(cafeId);a.textContent='🔗 رابط الموظف لهذا المحل (انسخه وأعطه لموظفك)';a.target='_blank';
-    document.querySelector('#tab-owner .card').appendChild(a);
+    card.appendChild(a);
     const c=document.createElement('a');c.className='poster-link';c.href='index.html?cafe='+encodeURIComponent(cafeId);c.textContent='🎴 رابط الزبناء / رمز اليوم';c.target='_blank';
-    document.querySelector('#tab-owner .card').appendChild(c);
+    card.appendChild(c);
   }
 })();
-// ---------- التبويبات ----------
-document.querySelectorAll(".tab").forEach((tab) => {
-  tab.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === tab));
-    document.querySelectorAll(".panel").forEach((p) =>
-      p.classList.toggle("active", p.id === "tab-" + tab.dataset.tab));
-  });
-});
-
 // ---------- الزبون ----------
-$("#scanBtn").addEventListener("click", () => {
+$("#scanBtn")?.addEventListener("click", () => {
   pendingDailyScan=true;
   const me=state.myCode?findCustomer(state.myCode):null;
   if(me){ handleDailyScan(me); return; }
@@ -328,9 +313,9 @@ async function handleDailyScan(customer){
   else if(r==="already") setMsg("#joinMsg",`مرحبًا بعودتك، ${customer.name}! لقد حصلتَ على طابع اليوم من قبل، فلا يُضاف طابع ثانٍ اليوم. عد غدًا لمسح رمز جديد.`,"ok");
   else setMsg("#joinMsg",`🎁 مرحبًا بك، ${customer.name}! بطاقتك مكتملة ومكافأتك جاهزة، أرِها للموظف.`,"ok");
 }
-$("#switchCardBtn").addEventListener("click",()=>{switchingCard=true;renderMyCard();$("#joinName").focus();});
+$("#switchCardBtn")?.addEventListener("click",()=>{switchingCard=true;renderMyCard();$("#joinName").focus();});
 
-$("#joinForm").addEventListener("submit", async (e) => {
+$("#joinForm")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   const name = $("#joinName").value.trim();
   const phone = normalizePhone($("#joinPhone").value);
@@ -366,7 +351,7 @@ $("#joinForm").addEventListener("submit", async (e) => {
 });
 
 // ---------- الخدام ----------
-$("#staffForm").addEventListener("submit", (e) => {
+$("#staffForm")?.addEventListener("submit", (e) => {
   e.preventDefault();
   staffCustomer = findCustomer($("#staffQuery").value);
   setMsg("#staffMsg", staffCustomer ? "" : "لم نعثر على أي عميل بهذا الرمز أو الرقم.", staffCustomer ? "" : "err");
@@ -374,7 +359,7 @@ $("#staffForm").addEventListener("submit", (e) => {
 });
 
 let busy=false;
-$("#addStampBtn").addEventListener("click", async () => {
+$("#addStampBtn")?.addEventListener("click", async () => {
   if (!staffCustomer||busy) return; busy=true; setTimeout(()=>busy=false,800);
   if(remoteReady&&staffCustomer.id){try{const before=staffCustomer.stamps;staffCustomer=upsertRemoteCustomer(await CafeRemote.addStamp(staffCustomer.id));save();renderAll();setMsg("#staffMsg",staffCustomer.stamps>before?"تمت إضافة الطابع.":"حصل العميل على طابع اليوم من قبل.",staffCustomer.stamps>before?"ok":"err");}catch(e){setMsg("#staffMsg","يلزم تسجيل دخول صاحب/موظف المقهى: "+e.message,"err");}return;}
   const award=awardDailyStamp(staffCustomer,"الموظف");
@@ -387,7 +372,7 @@ $("#addStampBtn").addEventListener("click", async () => {
       : `تمت إضافة طابع إلى بطاقة ${staffCustomer.name}.`, "ok");
 });
 
-$("#redeemBtn").addEventListener("click", async () => {
+$("#redeemBtn")?.addEventListener("click", async () => {
   if (!staffCustomer||busy) return; busy=true; setTimeout(()=>busy=false,800);
   if (staffCustomer.stamps < state.settings.stampsNeeded)
     return setMsg("#staffMsg", "المكافأة ليست جاهزة بعد.", "err");
@@ -402,7 +387,7 @@ $("#redeemBtn").addEventListener("click", async () => {
 });
 
 // ---------- مول المقهى ----------
-$("#settingsForm").addEventListener("submit", async (e) => {
+$("#settingsForm")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   const stamps = parseInt($("#setStamps").value, 10);
   const inactive = parseInt($("#setInactive").value, 10);
@@ -421,7 +406,7 @@ $("#settingsForm").addEventListener("submit", async (e) => {
   setMsg("#settingsMsg", "تم حفظ الإعدادات بنجاح.", "ok");
 });
 
-$("#resetBtn").addEventListener("click", () => {
+$("#resetBtn")?.addEventListener("click", () => {
   if(remoteReady)return setMsg("#settingsMsg","لا يمكن حذف بيانات Supabase من هنا.","err");
   if (!confirm("سيتم حذف جميع البيانات واستعادة البيانات التجريبية. هل أنت متأكد؟")) return;
   state = seedState();
@@ -433,10 +418,11 @@ $("#resetBtn").addEventListener("click", () => {
  // ---------- رمز الخدام PIN (قفل بسيط في المتصفح، ماشي حماية حقيقية) ----------
 let staffUnlocked = sessionStorage.getItem("cafe-staff-unlocked") === "1";
 function renderPin() {
+  if(!$("#pinForm")) return;
   $("#pinForm").hidden = staffUnlocked;
   $("#staffArea").hidden = !staffUnlocked;
 }
-$("#pinForm").addEventListener("submit", (e) => {
+$("#pinForm")?.addEventListener("submit", (e) => {
   e.preventDefault();
   if(Date.now()<(+sessionStorage.getItem("cafe-pin-lock")||0)) return setMsg("#pinMsg","يرجى الانتظار دقيقة ثم المحاولة مجددًا.","err");
   if ($("#pinInput").value.trim() === state.settings.staffPin) {
@@ -451,7 +437,7 @@ $("#pinForm").addEventListener("submit", (e) => {
   $("#pinInput").value = "";
   renderPin();
 });
-$("#lockBtn").addEventListener("click", () => {
+$("#lockBtn")?.addEventListener("click", () => {
   staffUnlocked = false;
   sessionStorage.removeItem("cafe-staff-unlocked");
   renderPin();
@@ -471,7 +457,7 @@ function customersCsv() {
   ]);
   return "\uFEFF" + [head, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
 }
-$("#exportCsvBtn").addEventListener("click", () => {
+$("#exportCsvBtn")?.addEventListener("click", () => {
   const blob = new Blob([customersCsv()], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -518,11 +504,11 @@ $("#adminCreateForm")?.addEventListener("submit",async(e)=>{e.preventDefault();
     return;}
   const reg=localRegistry();reg[b.slug]={...b,ownerEmail:b.ownerEmail,invitedAt:Date.now()};localStorage.setItem("loyalty-businesses",JSON.stringify(reg));
   setMsg("#adminCreateMsg",`✅ (تجريبي محلي) تم إنشاء «${b.name}». رابط المحل: ${link} — الدعوة الحقيقية بالبريد تعمل في وضع Supabase.`,"ok");});
-$("#ownerLoginForm").addEventListener("submit",async(e)=>{e.preventDefault();
-  try{const u=await CafeRemote.signIn($("#ownerEmail").value.trim(),$("#ownerPassword").value);$("#ownerLogoutBtn").hidden=false;setMsg("#ownerAuthMsg","تم تسجيل الدخول: "+u.email,"ok");await refreshOwner();}
+$("#ownerLoginForm")?.addEventListener("submit",async(e)=>{e.preventDefault();
+  try{const u=await CafeRemote.signIn($("#ownerEmail").value.trim(),$("#ownerPassword").value);const lb=$("#ownerLogoutBtn"); if(lb)lb.hidden=false;setMsg("#ownerAuthMsg","تم تسجيل الدخول: "+u.email,"ok");await refreshOwner();}
   catch(err){setMsg("#ownerAuthMsg","تعذر تسجيل الدخول: "+err.message,"err");}});
-$("#ownerLogoutBtn").addEventListener("click",()=>{CafeRemote.signOut();refreshMyBusinesses();$("#ownerLogoutBtn").hidden=true;setMsg("#ownerAuthMsg","تم تسجيل الخروج.","ok");});
-if(remoteMode()&&CafeRemote.user())$("#ownerLogoutBtn").hidden=false;
+$("#ownerLogoutBtn")?.addEventListener("click",()=>{CafeRemote.signOut();refreshMyBusinesses();const lb=$("#ownerLogoutBtn"); if(lb)lb.hidden=true;setMsg("#ownerAuthMsg","تم تسجيل الخروج.","ok");});
+if(remoteMode()&&CafeRemote.user()&&$("#ownerLogoutBtn"))$("#ownerLogoutBtn").hidden=false;
 renderPin();
 renderAll();
 initRemote();
